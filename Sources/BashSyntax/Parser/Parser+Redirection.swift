@@ -10,14 +10,18 @@ extension Parser {
              .lessAnd, .greaterAnd, .lessGreater, .greaterBar,
              .greaterGreater, .andGreater, .andGreaterGreater:
             return true
-        case .number:
-            // number followed by redir op
-            return false
         case .redirectWord:
             return true
         default:
             return false
         }
+    }
+
+    /// Whether a redirection comes next, with or without a leading
+    /// descriptor: `> file`, `2> file`.
+    func isRedirectNext() -> Bool {
+        isRedirectStart(peek())
+            || (peek().type == .number && isRedirectStart(peek(offset: 1)))
     }
 
     // Parse a redirection. If `withLeading` is provided, that token is the

@@ -79,7 +79,7 @@ extension Parser {
             range: tok.range)
 
         var redirects: [Node] = []
-        while isRedirectStart(peek()) {
+        while isRedirectNext() {
             redirects.append(try parseRedirection())
         }
         let endUpper = redirects.last?.range.upperBound ?? arithNode.range.upperBound

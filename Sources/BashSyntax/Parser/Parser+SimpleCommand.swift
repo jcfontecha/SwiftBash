@@ -49,7 +49,7 @@ extension Parser {
     /// fold them into the compound's `redirects` array.
     func attachTrailingRedirects(to node: Node) throws -> Node {
         var extra: [Node] = []
-        while isRedirectStart(peek()) {
+        while isRedirectNext() {
             extra.append(try parseRedirection())
         }
         guard !extra.isEmpty,
@@ -88,7 +88,7 @@ extension Parser {
                             range: nameTok.range)
         let body = try parseCommand()
         var redirs: [Node] = []
-        while isRedirectStart(peek()) {
+        while isRedirectNext() {
             redirs.append(try parseRedirection())
         }
         var bodyNode = body
@@ -114,7 +114,7 @@ extension Parser {
         try skipNewlines()
         let body = try parseCommand()
         var redirs: [Node] = []
-        while isRedirectStart(peek()) {
+        while isRedirectNext() {
             redirs.append(try parseRedirection())
         }
         var bodyNode = body
