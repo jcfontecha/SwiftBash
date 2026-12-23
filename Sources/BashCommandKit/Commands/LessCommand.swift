@@ -91,7 +91,7 @@ public struct LessCommand: ParsableBashCommand {
                 hadFileError = true
                 continue
             } catch {
-                shell.stderr("less: \(file): \(error)\n")
+                shell.stderr("less: \(file): \(error.shellReason)\n")
                 hadFileError = true
                 continue
             }

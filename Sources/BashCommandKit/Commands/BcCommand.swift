@@ -56,7 +56,7 @@ public struct BcCommand: ParsableBashCommand {
                     return exit
                 }
             } catch {
-                Shell.bashCurrent.stderr("bc: \(file): \(error)\n")
+                Shell.bashCurrent.stderr("bc: \(file): \(error.shellReason)\n")
                 return .failure
             }
         }
@@ -89,7 +89,7 @@ public struct BcCommand: ParsableBashCommand {
                 } catch let bcError as BcCalculator.Error {
                     Shell.bashCurrent.stderr("bc: \(bcError.message)\n")
                 } catch {
-                    Shell.bashCurrent.stderr("bc: \(error)\n")
+                    Shell.bashCurrent.stderr("bc: \(error.shellReason)\n")
                 }
             }
         }

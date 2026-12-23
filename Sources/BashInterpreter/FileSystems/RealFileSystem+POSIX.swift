@@ -153,8 +153,10 @@ func fsError(op operation: String, path: String) -> FileSystemError {
         return .notFound(path)
     case EACCES, EPERM:
         return .permissionDenied(path)
+    case EEXIST:
+        return .alreadyExists(path)
     default:
-        return .io("\(operation) \(path) failed: \(String(cString: strerror(code)))")
+        return .io("\(operation) failed: \(String(cString: strerror(code)))")
     }
 }
 #endif

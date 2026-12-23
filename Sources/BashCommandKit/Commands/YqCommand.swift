@@ -79,7 +79,7 @@ public struct YqCommand: ParsableBashCommand {
                 raw_input = await Shell.bashCurrent.stdin.readAllString()
             }
         } catch {
-            Shell.bashCurrent.stderr("yq: \(error)\n")
+            Shell.bashCurrent.stderr("yq: \(error.shellReason)\n")
             return ExitStatus(2)
         }
 
@@ -99,7 +99,7 @@ public struct YqCommand: ParsableBashCommand {
             Shell.bashCurrent.stderr("yq: \(error.message)\n")
             return ExitStatus(2)
         } catch {
-            Shell.bashCurrent.stderr("yq: \(error)\n")
+            Shell.bashCurrent.stderr("yq: \(error.shellReason)\n")
             return ExitStatus(2)
         }
 
@@ -119,7 +119,7 @@ public struct YqCommand: ParsableBashCommand {
             Shell.bashCurrent.stderr("yq: error: \(error.message)\n")
             return ExitStatus(5)
         } catch {
-            Shell.bashCurrent.stderr("yq: error: \(error)\n")
+            Shell.bashCurrent.stderr("yq: error: \(error.shellReason)\n")
             return ExitStatus(5)
         }
 

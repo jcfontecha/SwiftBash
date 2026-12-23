@@ -61,6 +61,7 @@ enum AwkExpressions {
         switch name {
         case "FS": return .string(ctx.FS)
         case "OFS": return .string(ctx.OFS)
+        case "RS": return .string(ctx.RS)
         case "ORS": return .string(ctx.ORS)
         case "OFMT": return .string(ctx.OFMT)
         case "NR": return .number(Double(ctx.NR))
@@ -80,6 +81,7 @@ enum AwkExpressions {
         switch name {
         case "FS": ctx.FS = value.asString
         case "OFS": ctx.OFS = value.asString
+        case "RS": ctx.RS = value.asString
         case "ORS": ctx.ORS = value.asString
         case "OFMT": ctx.OFMT = value.asString
         case "NR": ctx.NR = Int(value.asNumber)

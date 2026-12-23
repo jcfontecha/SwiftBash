@@ -146,7 +146,7 @@ public struct FindCommand: Command {
                                depth: 0,
                                ctx: ctx)
             } catch {
-                Shell.bashCurrent.stderr("find: \(path): \(error)\n")
+                Shell.bashCurrent.stderr("find: \(path): \(error.shellReason)\n")
                 hadError = true
             }
         }
@@ -212,7 +212,7 @@ public struct FindCommand: Command {
             meta = try await Shell.bashCurrent.fileSystem.metadata(absolutePath)
         } catch {
             if depth == 0 { throw error }
-            Shell.bashCurrent.stderr("find: \(displayPath): \(error)\n")
+            Shell.bashCurrent.stderr("find: \(displayPath): \(error.shellReason)\n")
             return nil
         }
         guard let meta else {
@@ -229,7 +229,7 @@ public struct FindCommand: Command {
             entries = try await Shell.bashCurrent.fileSystem
                 .list(node.absolutePath).map(\.name)
         } catch {
-            Shell.bashCurrent.stderr("find: \(node.displayPath): \(error)\n")
+            Shell.bashCurrent.stderr("find: \(node.displayPath): \(error.shellReason)\n")
             if ctx.opts.depthFirst, depthOK {
                 _ = try await evaluate(ctx.opts.expr, node: node, ctx: ctx)
             }
@@ -402,7 +402,7 @@ public struct FindCommand: Command {
                     node.absolutePath, recursive: false)
                 return EvalResult(matched: true)
             } catch {
-                Shell.bashCurrent.stderr("find: -delete \(node.displayPath): \(error)\n")
+                Shell.bashCurrent.stderr("find: -delete \(node.displayPath): \(error.shellReason)\n")
                 return EvalResult(matched: false)
             }
         case .execEach(let template):
@@ -412,7 +412,7 @@ public struct FindCommand: Command {
                 let status = try await Shell.bashCurrent.run(line)
                 return EvalResult(matched: status.isSuccess)
             } catch {
-                Shell.bashCurrent.stderr("find: -exec: \(error)\n")
+                Shell.bashCurrent.stderr("find: -exec: \(error.shellReason)\n")
                 return EvalResult(matched: false)
             }
         case .execBatch(let batch):
@@ -441,7 +441,7 @@ public struct FindCommand: Command {
         do {
             _ = try await Shell.bashCurrent.run(line)
         } catch {
-            Shell.bashCurrent.stderr("find: -exec: \(error)\n")
+            Shell.bashCurrent.stderr("find: -exec: \(error.shellReason)\n")
         }
     }
 

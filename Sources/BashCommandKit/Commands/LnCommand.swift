@@ -63,7 +63,8 @@ public struct LnCommand: ParsableBashCommand {
                         target: Shell.bashCurrent.resolvePath(target), at: dest)
                 }
             } catch {
-                Shell.bashCurrent.stderr("ln: \(dest): \(error)\n")
+                let link = isDir ? (last as NSString).appendingPathComponent((target as NSString).lastPathComponent) : last
+                Shell.bashCurrent.stderr("ln: failed to create link '\(link)': \(error.shellReason)\n")
                 hadError = true
             }
         }

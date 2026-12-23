@@ -173,12 +173,12 @@ public struct XargsCommand: ParsableBashCommand {
             // `xargs -n1 huge-list cmd` runs N invocations; honour
             // cancellation between them so kill -TERM lands.
             try Task.checkCancellation()
-            let line = argv.map(shellQuote).joined(separator: " ")
+            let line = argv.map(\.shellQuoted).joined(separator: " ")
             if verbose { Shell.bashCurrent.stderr(line + "\n") }
             do {
                 lastStatus = try await Shell.bashCurrent.run(line)
             } catch {
-                Shell.bashCurrent.stderr("xargs: \(error)\n")
+                Shell.bashCurrent.stderr("xargs: \(error.shellReason)\n")
                 return .failure
             }
         }
@@ -192,11 +192,5 @@ public struct XargsCommand: ParsableBashCommand {
            .replacingOccurrences(of: "\\r", with: "\r")
            .replacingOccurrences(of: "\\0", with: "\0")
            .replacingOccurrences(of: "\u{0001}", with: "\\")
-    }
-
-    private func shellQuote(_ str: String) -> String {
-        let safe = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@%+=:,./-_")
-        if !str.isEmpty && str.allSatisfy({ safe.contains($0) }) { return str }
-        return "'" + str.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 }

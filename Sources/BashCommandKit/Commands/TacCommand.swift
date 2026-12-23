@@ -37,7 +37,7 @@ public struct TacCommand: ParsableBashCommand {
                     Shell.bashCurrent.stdout(line + "\n")
                 }
             } catch {
-                Shell.bashCurrent.stderr("tac: \(file): \(error)\n")
+                Shell.bashCurrent.stderr("tac: \(file): \(error.shellReason)\n")
                 hadError = true
             }
         }

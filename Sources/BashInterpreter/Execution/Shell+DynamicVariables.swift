@@ -23,6 +23,10 @@ struct DynamicVariables {
     /// Names `unset` has stripped of their special meaning: after
     /// `unset RANDOM`, `RANDOM` is an ordinary variable, as in bash.
     var disabled: Set<String> = []
+    /// What `readonly` has marked.
+    var readonly: Set<String> = []
+    /// Where `popd` returns to, nearest first.
+    var directoryStack: [String] = []
     /// Function and `source` frames, outermost first.
     var callStack: [CallFrame] = []
     /// While an ERR or DEBUG trap runs, `$LINENO` stays at the line of
@@ -127,7 +131,8 @@ extension Shell {
     /// `target` is a name, or an assignment's left side such as
     /// `NAME+` or `NAME[1]`.
     func isReadonlyVariable(_ target: String) -> Bool {
-        Self.readonlyVariables.contains(Self.assignedName(target))
+        let name = Self.assignedName(target)
+        return Self.readonlyVariables.contains(name) || dynamicVariables.readonly.contains(name)
     }
 
     /// The variable an assignment's left side names: `NAME` for

@@ -39,7 +39,7 @@ public struct TeeCommand: ParsableBashCommand {
                 sinks.append(
                     try await Shell.bashCurrent.openOutputPath(file, append: append))
             } catch {
-                Shell.bashCurrent.stderr("tee: \(file): \(error)\n")
+                Shell.bashCurrent.stderr("tee: \(file): \(error.shellReason)\n")
                 for sink in sinks { sink.finish() }
                 return .failure
             }

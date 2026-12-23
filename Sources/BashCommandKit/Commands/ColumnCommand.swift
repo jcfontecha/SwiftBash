@@ -63,7 +63,7 @@ public struct ColumnCommand: ParsableBashCommand {
                     let text = String(decoding: data, as: UTF8.self)
                     lines.append(contentsOf: SortCommand.splitLines(text))
                 } catch {
-                    Shell.bashCurrent.stderr("column: \(file): \(error)\n")
+                    Shell.bashCurrent.stderr("column: \(file): \(error.shellReason)\n")
                     return .failure
                 }
             }

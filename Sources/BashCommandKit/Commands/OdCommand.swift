@@ -79,7 +79,7 @@ public struct OdCommand: ParsableBashCommand {
                 combined.append(
                     try await Shell.bashCurrent.readDataAtPath(file))
             } catch {
-                Shell.bashCurrent.stderr("od: \(file): \(error)\n")
+                Shell.bashCurrent.stderr("od: \(file): \(error.shellReason)\n")
                 allRead = false
             }
         }

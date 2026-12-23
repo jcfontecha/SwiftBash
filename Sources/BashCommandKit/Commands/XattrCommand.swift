@@ -75,7 +75,7 @@ public struct XattrCommand: ParsableBashCommand {
             do {
                 try await processPath(file, options: options, multiple: files.count > 1)
             } catch {
-                Shell.bashCurrent.stderr("xattr: \(file): \(error)\n")
+                Shell.bashCurrent.stderr("xattr: \(file): \(error.shellReason)\n")
                 hadError = true
             }
         }

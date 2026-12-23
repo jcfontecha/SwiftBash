@@ -85,7 +85,7 @@ public struct AwkCommand: ParsableBashCommand {
                     // swiftlint:disable:next optional_data_string_conversion
                     programs.append(String(decoding: data, as: UTF8.self))
                 } catch {
-                    Shell.bashCurrent.stderr("awk: can't open \(rawArgv[idx + 1]): \(error)\n")
+                    Shell.bashCurrent.stderr("awk: can't open \(rawArgv[idx + 1]): \(error.shellReason)\n")
                     return ExitStatus(2)
                 }
                 idx += 2; continue
@@ -128,7 +128,7 @@ public struct AwkCommand: ParsableBashCommand {
         let ctx = AwkContext()
         ctx.cwd = Shell.bashCurrent.environment.workingDirectory
         ctx.FS = fieldSep
-        for (name, value) in presetVars { ctx.vars[name] = .string(value) }
+        for (name, value) in presetVars { AwkExpressions.setVariable(ctx, name, .string(value)) }
         // ENVIRON
         for (key, value) in Shell.bashCurrent.environment.variables { ctx.ENVIRON[key] = .string(value) }
         // ARGC/ARGV
@@ -192,8 +192,7 @@ public struct AwkCommand: ParsableBashCommand {
                 // sequence them, resetting FNR between.
                 if files.isEmpty {
                     let stdin = await Shell.bashCurrent.stdin.readAllString()
-                    var lines = stdin.components(separatedBy: "\n")
-                    if lines.last == "" { lines.removeLast() }
+                    let lines = records(in: stdin, ctx)
                     ctx.FILENAME = ""
                     ctx.FNR = 0
                     ctx.lines = lines
@@ -216,8 +215,7 @@ public struct AwkCommand: ParsableBashCommand {
                                 return ExitStatus(2)
                             }
                         }
-                        var lines = chunk.components(separatedBy: "\n")
-                        if lines.last == "" { lines.removeLast() }
+                        let lines = records(in: chunk, ctx)
                         ctx.FILENAME = file
                         ctx.FNR = 0
                         ctx.lines = lines
@@ -234,13 +232,27 @@ public struct AwkCommand: ParsableBashCommand {
             try await flushFileWrites(ctx)
             return ExitStatus(2)
         } catch {
-            Shell.bashCurrent.stderr("awk: \(error)\n")
+            Shell.bashCurrent.stderr("awk: \(error.shellReason)\n")
             return ExitStatus(2)
         }
 
         Shell.bashCurrent.stdout(ctx.output)
         try await flushFileWrites(ctx)
         return ExitStatus(Int32(ctx.exitCode))
+    }
+
+    /// `text` cut into records at `RS`: a newline unless the program
+    /// says otherwise, blank lines when it is empty.
+    private func records(in text: String, _ ctx: AwkContext) -> [String] {
+        guard ctx.RS.isEmpty else {
+            var records = AwkFields.split(text, fs: ctx.RS == " " ? "[ ]" : ctx.RS)
+            if records.last?.isEmpty == true { records.removeLast() }
+            return records
+        }
+        return text.replacingOccurrences(of: "\n\n+", with: "\u{0}", options: .regularExpression)
+            .split(separator: "\u{0}")
+            .map { $0.trimmingCharacters(in: ["\n"]) }
+            .filter { !$0.isEmpty }
     }
 
     private func processLines(interp: AwkInterpreter) throws {

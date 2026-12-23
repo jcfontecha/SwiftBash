@@ -15,6 +15,9 @@ public struct MkdirCommand: ParsableBashCommand {
           help: "Create parent directories as needed; ignore existing.")
     public var parents: Bool = false
 
+    @Flag(name: [.short, .long], help: "Name each directory as it is created.")
+    public var verbose: Bool = false
+
     public init() {}
 
     public mutating func execute() async throws -> ExitStatus {
@@ -28,11 +31,12 @@ public struct MkdirCommand: ParsableBashCommand {
             do {
                 try await Shell.bashCurrent.fileSystem.createDirectory(
                     resolved, intermediates: parents)
+                if verbose { Shell.bashCurrent.stdout("mkdir: created directory '\(path)'\n") }
             } catch FileSystemError.alreadyExists where parents {
                 // `-p` treats existing as success.
                 continue
             } catch {
-                Shell.bashCurrent.stderr("mkdir: \(path): \(error)\n")
+                Shell.bashCurrent.stderr("mkdir: cannot create directory '\(path)': \(error.shellReason)\n")
                 hadError = true
             }
         }

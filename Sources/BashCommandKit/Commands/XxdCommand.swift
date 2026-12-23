@@ -39,7 +39,7 @@ public struct XxdCommand: ParsableBashCommand {
             do {
                 data = try await Shell.bashCurrent.readDataAtPath(file)
             } catch {
-                Shell.bashCurrent.stderr("xxd: \(file): \(error)\n")
+                Shell.bashCurrent.stderr("xxd: \(file): \(error.shellReason)\n")
                 return .failure
             }
         } else {

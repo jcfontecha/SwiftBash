@@ -191,6 +191,7 @@ enum AwkBuiltins {
     private static func splitForAwk(source: String,
                                     fieldSep: String,
                                     isRegex: Bool) -> [String] {
+        if fieldSep.isEmpty { return source.map { String($0) } }
         if fieldSep == " " {
             return source.split(omittingEmptySubsequences: true,
                                 whereSeparator: { $0.isWhitespace })

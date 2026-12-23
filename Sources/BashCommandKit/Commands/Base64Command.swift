@@ -28,7 +28,7 @@ public struct Base64Command: ParsableBashCommand {
             do {
                 data = try await Shell.bashCurrent.readDataAtPath(file)
             } catch {
-                Shell.bashCurrent.stderr("base64: \(file): \(error)\n")
+                Shell.bashCurrent.stderr("base64: \(file): \(error.shellReason)\n")
                 return .failure
             }
         } else {

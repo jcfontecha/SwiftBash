@@ -124,7 +124,7 @@ public struct TailCommand: ParsableBashCommand {
                 Shell.bashCurrent.stderr("tail: \(path): Is a directory\n")
                 hadError = true
             } catch {
-                Shell.bashCurrent.stderr("tail: \(path): \(error)\n")
+                Shell.bashCurrent.stderr("tail: \(path): \(error.shellReason)\n")
                 hadError = true
             }
         }

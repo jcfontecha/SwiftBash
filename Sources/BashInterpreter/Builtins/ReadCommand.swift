@@ -14,8 +14,11 @@ import Foundation
 /// - `-p PROMPT` — print PROMPT to stderr before reading. Mostly
 ///   useful for interactive prompts; safe in scripts too.
 ///
-/// Out of scope (for now): `-n NCHARS`, `-t TIMEOUT`, `-d DELIM`,
-/// `-a ARRAY`, `-s` silent mode.
+/// - `-a ARRAY` — store the words in an array.
+/// - `-d ''` — read everything at once.
+///
+/// `-s`, `-e` and `-t` are accepted and change nothing. Out of scope:
+/// `-n NCHARS` and other delimiters.
 public struct ReadCommand: Command {
     public let name = "read"
     public init() {}
@@ -25,39 +28,38 @@ public struct ReadCommand: Command {
         var raw = false
         var prompt: String?
         var arrayName: String?
+        var delimiter = "\n"
         var idx = 1
 
-        while idx < argv.count {
-            let arg = argv[idx]
-            if arg == "-r" {
-                raw = true
-                idx += 1
-            } else if arg == "-p" {
-                guard idx + 1 < argv.count else {
-                    Shell.bashCurrent.stderr("read: -p: missing argument\n")
+        options: while idx < argv.count, argv[idx].hasPrefix("-"), argv[idx] != "-" {
+            var letters = argv[idx].dropFirst()
+            idx += 1
+            if letters == "-" { break }
+            while let letter = letters.popFirst() {
+                if letter == "r" { raw = true; continue }
+                if letter == "s" || letter == "e" { continue }
+                guard "padt".contains(letter) else {
+                    Shell.bashCurrent.stderr("read: -\(letter): invalid option\n")
                     return ExitStatus(2)
                 }
-                prompt = argv[idx + 1]
-                idx += 2
-            } else if arg.hasPrefix("-p") {
-                prompt = String(arg.dropFirst(2))
-                idx += 1
-            } else if arg == "-a" {
-                guard idx + 1 < argv.count else {
-                    Shell.bashCurrent.stderr("read: -a: missing array name\n")
+                // The value is the rest of the word, or the next one.
+                let value: String
+                if !letters.isEmpty {
+                    value = String(letters)
+                } else if idx < argv.count {
+                    value = argv[idx]
+                    idx += 1
+                } else {
+                    Shell.bashCurrent.stderr("read: -\(letter): option requires an argument\n")
                     return ExitStatus(2)
                 }
-                arrayName = argv[idx + 1]
-                idx += 2
-            } else if arg.hasPrefix("-a"), arg.count > 2 {
-                arrayName = String(arg.dropFirst(2))
-                idx += 1
-            } else if arg.hasPrefix("-") && arg != "-" {
-                // Unknown flag; surface and stop option parsing.
-                Shell.bashCurrent.stderr("read: \(arg): invalid option\n")
-                return ExitStatus(2)
-            } else {
-                break
+                switch letter {
+                case "p": prompt = value
+                case "a": arrayName = value
+                case "d": delimiter = value
+                default: break
+                }
+                continue options
             }
         }
 
@@ -65,8 +67,24 @@ public struct ReadCommand: Command {
             Shell.bashCurrent.stderr(prompt)
         }
 
-        guard let line = await readOneLine(raw: raw) else {
-            return .failure
+        // `read -r -d '' TEXT` takes all there is, and fails as bash
+        // does because no null byte ends it.
+        var ending = ExitStatus.success
+        let line: String
+        if delimiter == "\n" {
+            guard let next = await readOneLine(raw: raw) else { return .failure }
+            line = next
+        } else {
+            let rest = await Shell.bashCurrent.stdin.readAllString()
+            guard delimiter.isEmpty, !rest.contains("\0") else {
+                Shell.bashCurrent.stderr("""
+                    read: -d: this shell reads only by line, or everything at once with -d ''. \
+                    For a list of files use: find … | while IFS= read -r file\n
+                    """)
+                return ExitStatus(2)
+            }
+            line = rest
+            ending = .failure
         }
 
         // `read -a NAME` overrides the variable list; bash splits the
@@ -77,13 +95,13 @@ public struct ReadCommand: Command {
                 return .failure
             }
             assignToArray(line, name: arrayName)
-            return .success
+            return ending
         }
 
         let names = Array(argv[idx...])
         if names.isEmpty {
             Shell.bashCurrent.environment["REPLY"] = line
-            return .success
+            return ending
         }
         // Names are assigned in order until a read-only one, which
         // fails the read and leaves the rest alone, as in bash.
@@ -92,7 +110,7 @@ public struct ReadCommand: Command {
             if Shell.bashCurrent.refuseReadonlyAssignment(name) { return .failure }
             Shell.bashCurrent.environment[name] = fieldIdx < fields.count ? fields[fieldIdx] : ""
         }
-        return .success
+        return ending
     }
 
     /// Split `line` on $IFS and store the fields in `name` as an

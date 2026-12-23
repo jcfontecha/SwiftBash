@@ -71,7 +71,7 @@ public struct UnexpandCommand: ParsableBashCommand {
                 }
                 Shell.bashCurrent.stdout(UnexpandCommand.unexpand(text, stops: stops, allBlanks: allBlanks))
             } catch {
-                Shell.bashCurrent.stderr("unexpand: \(file): \(error)\n")
+                Shell.bashCurrent.stderr("unexpand: \(file): \(error.shellReason)\n")
                 hadError = true
             }
         }

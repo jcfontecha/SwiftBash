@@ -93,13 +93,13 @@ import Foundation
         try await cap.shell.run(
             "printf 'a\\na\\na\\nb\\n' | uniq -c")
         // BSD format: 4-char width count, single space, line.
-        #expect(cap.stdout == "   3 a\n   1 b\n")
+        #expect(cap.stdout == "      3 a\n      1 b\n")
     }
 
     @Test func uniqAfterSort() async throws {
         let (cap, dir) = try makeShell(); defer { cleanup(dir) }
         try await cap.shell.run(
             "printf 'b\\na\\nb\\nc\\na\\n' | sort | uniq -c")
-        #expect(cap.stdout == "   2 a\n   2 b\n   1 c\n")
+        #expect(cap.stdout == "      2 a\n      2 b\n      1 c\n")
     }
 }

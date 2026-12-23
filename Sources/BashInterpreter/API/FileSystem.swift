@@ -325,6 +325,19 @@ public enum FileSystemError: Error, CustomStringConvertible, Sendable, Equatable
         }
     }
 
+    /// The same error about `path` as the user typed it. The file system
+    /// knows only the resolved path.
+    public func naming(_ path: String) -> Self {
+        switch self {
+        case .notFound:         return .notFound(path)
+        case .notADirectory:    return .notADirectory(path)
+        case .isADirectory:     return .isADirectory(path)
+        case .alreadyExists:    return .alreadyExists(path)
+        case .permissionDenied: return .permissionDenied(path)
+        case .io:               return self
+        }
+    }
+
     /// Bash-style short message — what `./script: <message>` should
     /// print when this error fires probing or reading an explicit
     /// command path. The path itself is supplied by the caller's

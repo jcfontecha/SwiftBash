@@ -53,13 +53,8 @@ extension RealFileSystem {
             do {
                 try data.write(to: url)
                 return
-            } catch let error as NSError where error.code == NSFileWriteNoPermissionError {
-                throw FileSystemError.permissionDenied(path)
-            } catch let error as NSError where error.code == NSFileWriteFileExistsError {
-                throw FileSystemError.alreadyExists(path)
             } catch {
-                throw FileSystemError.io(
-                    "write to \(path) failed: \(error.localizedDescription)")
+                throw writeFailure(error, path)
             }
         }
         // Append mode.
@@ -70,8 +65,7 @@ extension RealFileSystem {
         do {
             handle = try FileHandle(forWritingTo: url)
         } catch {
-            throw FileSystemError.io(
-                "open \(path) for append failed: \(error.localizedDescription)")
+            throw writeFailure(error, path)
         }
         defer { try? handle.close() }
         try handle.seekToEnd()
@@ -85,18 +79,15 @@ extension RealFileSystem {
         if append {
             if !fileManager.fileExists(atPath: path) {
                 if !fileManager.createFile(atPath: path, contents: nil) {
-                    throw FileSystemError.io("could not create \(path)")
+                    throw writeFailure(nil, path)
                 }
             }
         } else {
             // Truncate by writing zero bytes.
             do {
                 try Data().write(to: url)
-            } catch let error as NSError where error.code == NSFileWriteNoPermissionError {
-                throw FileSystemError.permissionDenied(path)
             } catch {
-                throw FileSystemError.io(
-                    "open \(path) for write failed: \(error.localizedDescription)")
+                throw writeFailure(error, path)
             }
         }
 
@@ -104,8 +95,7 @@ extension RealFileSystem {
         do {
             handle = try FileHandle(forWritingTo: url)
         } catch {
-            throw FileSystemError.io(
-                "open \(path) for write failed: \(error.localizedDescription)")
+            throw writeFailure(error, path)
         }
         if append { _ = try? handle.seekToEnd() }
 
@@ -125,11 +115,26 @@ extension RealFileSystem {
     public func touch(_ path: String) async throws {
         if !fileManager.fileExists(atPath: path) {
             if !fileManager.createFile(atPath: path, contents: Data()) {
-                throw FileSystemError.io("could not create \(path)")
+                throw writeFailure(nil, path)
             }
             return
         }
         // Update mtime to now.
         try fileManager.setAttributes([.modificationDate: Date()], ofItemAtPath: path)
+    }
+
+    /// Why `path` couldn't be written, in the shell's terms.
+    private func writeFailure(_ error: Error?, _ path: String) -> FileSystemError {
+        var isDirectory: ObjCBool = false
+        let folder = (path as NSString).deletingLastPathComponent
+        if fileManager.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue {
+            return .isADirectory(path)
+        }
+        guard fileManager.fileExists(atPath: folder, isDirectory: &isDirectory) else { return .notFound(path) }
+        guard isDirectory.boolValue else { return .notADirectory(path) }
+        guard fileManager.isWritableFile(atPath: fileManager.fileExists(atPath: path) ? path : folder) else {
+            return .permissionDenied(path)
+        }
+        return .io(error?.localizedDescription ?? "could not create the file")
     }
 }

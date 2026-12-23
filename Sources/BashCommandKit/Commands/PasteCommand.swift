@@ -30,10 +30,7 @@ public struct PasteCommand: ParsableBashCommand {
         var files: [String] = []
         if let bad = parseArgs(into: &delimiters, serial: &serial, files: &files) { return bad }
 
-        guard !files.isEmpty else {
-            Shell.bashCurrent.stderr("paste: missing operand\n")
-            return .failure
-        }
+        if files.isEmpty { files = ["-"] }
         guard !delimiters.isEmpty else {
             Shell.bashCurrent.stderr("paste: -d may not be empty\n")
             return ExitStatus(2)
@@ -109,7 +106,7 @@ public struct PasteCommand: ParsableBashCommand {
                     let text = String(decoding: data, as: UTF8.self)
                     inputs.append(SortCommand.splitLines(text))
                 } catch {
-                    Shell.bashCurrent.stderr("paste: \(file): \(error)\n")
+                    Shell.bashCurrent.stderr("paste: \(file): \(error.shellReason)\n")
                     return .failure(.failure)
                 }
             }

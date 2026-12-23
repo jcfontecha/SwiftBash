@@ -42,9 +42,9 @@ public struct SedCommand: ParsableBashCommand {
         }
         let split: CLIOptionScanner.Split
         do {
-            split = try CLIOptionScanner.split(rawArgv, flags: "nErsu", valued: "ef", optional: "i", longs: [
+            split = try CLIOptionScanner.split(rawArgv, flags: "nErsuz", valued: "ef", optional: "i", longs: [
                 "quiet": "n", "silent": "n", "expression": "e", "file": "f", "in-place": "i",
-                "regexp-extended": "E", "separate": "s", "unbuffered": "u"
+                "regexp-extended": "E", "separate": "s", "unbuffered": "u", "null-data": "z"
             ])
         } catch let failure as CLIOptionScanner.Failure {
             Shell.bashCurrent.stderr("sed: \(failure.message)\n")
@@ -56,10 +56,12 @@ public struct SedCommand: ParsableBashCommand {
         var quiet = false
         var extendedFlag = false
         var inPlace = false
+        var separator = "\n"
         var backupSuffix = ""
         for (letter, value) in split.options {
             switch letter {
             case "n": quiet = true
+            case "z": separator = "\0"
             case "E", "r": extendedFlag = true
             case "e": scripts.append(value ?? "")
             case "f":
@@ -70,7 +72,7 @@ public struct SedCommand: ParsableBashCommand {
                     // swiftlint:disable:next optional_data_string_conversion
                     scripts.append(String(decoding: data, as: UTF8.self))
                 } catch {
-                    Shell.bashCurrent.stderr("sed: couldn't open file \(scriptFile): \(error)\n")
+                    Shell.bashCurrent.stderr("sed: couldn't open file \(scriptFile): \(error.shellReason)\n")
                     return ExitStatus(2)
                 }
             case "i":
@@ -113,7 +115,7 @@ public struct SedCommand: ParsableBashCommand {
                     let text = String(decoding: data, as: UTF8.self)
                     let result = await runScript(parsed.commands, on: text,
                                                  filename: path,
-                                                 silent: effectiveSilent)
+                                                 silent: effectiveSilent, separator: separator)
                     if let err = result.errorMessage {
                         Shell.bashCurrent.stderr(err + "\n")
                         return ExitStatus(result.exitCode ?? 1)
@@ -124,7 +126,7 @@ public struct SedCommand: ParsableBashCommand {
                     try await Shell.bashCurrent.writeData(Data(result.output.utf8),
                                               toPath: path, append: false)
                 } catch {
-                    Shell.bashCurrent.stderr("sed: \(path): \(error)\n")
+                    Shell.bashCurrent.stderr("sed: \(path): \(error.shellReason)\n")
                     return .failure
                 }
             }
@@ -167,7 +169,7 @@ public struct SedCommand: ParsableBashCommand {
         let displayName: String? = files.count == 1 ? files[0] : nil
         let result = await runScript(parsed.commands, on: content,
                                      filename: displayName,
-                                     silent: effectiveSilent)
+                                     silent: effectiveSilent, separator: separator)
         if let err = result.errorMessage {
             Shell.bashCurrent.stderr(err + "\n")
             return ExitStatus(result.exitCode ?? 1)
@@ -177,11 +179,11 @@ public struct SedCommand: ParsableBashCommand {
     }
 
     private func runScript(_ cmds: [SedCommandNode], on content: String,
-                           filename: String?, silent: Bool) async -> SedExecutor.RunResult {
-        let inputEndsWithNewline = content.hasSuffix("\n")
-        let lines = SedExecutor.splitLines(content)
+                           filename: String?, silent: Bool, separator: String) async -> SedExecutor.RunResult {
+        let inputEndsWithNewline = content.hasSuffix(separator)
+        let lines = SedExecutor.splitLines(content, at: separator)
         let executor = SedExecutor(commands: cmds, silent: silent,
-                                   filename: filename)
+                                   filename: filename, separator: separator)
         // sed file reads are sync from the executor's POV; pre-load any
         // r/R targets that the script names. Walk the AST to collect
         // filenames, then async-read them up-front into a closure cache.

@@ -119,7 +119,7 @@ public struct CommCommand: ParsableBashCommand {
                     let text = String(decoding: data, as: UTF8.self)
                     out.append(SortCommand.splitLines(text))
                 } catch {
-                    throw CommError(message: "\(file): \(error)")
+                    throw CommError(message: "\(file): \(error.shellReason)")
                 }
             }
         }

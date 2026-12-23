@@ -43,6 +43,10 @@ for an agent inside an iPhone app.
   reads `{`, `\<`, `\|` and bracket expressions as sed does. `diff` numbers pure additions and deletions right. There is
   `$PIPESTATUS`, `BASH_REMATCH`, `[[ x =~ a([0-9])b ]]` and `*/`. `AgentCommandTests` compares 41 scripts with what
   `/bin/bash` printed.
+- **File commands and scripts answer as GNU's do.** `cp` and `mv` replace the file they land on, messages name the path
+  that was typed and never the host's, `wc -l < f` is a bare number, and there are `readonly`, `pushd`, `env NAME=x cmd`,
+  `$(< file)`, `read -ra` and `./script.sh`. `GNUParityTests` holds 60 scripts with GNU's output.
+- **A host can answer for commands that aren't there,** with bash's `command_not_found_handle`.
 - **It is small.** Gone are the JavaScript and Swift script interpreters, and `git`, `gh`, `ssh-keygen`, `sqlite3`, `tar`
   and the compression tools, with the C libraries they bring. `jq` and `rg` stay.
 

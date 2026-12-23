@@ -303,7 +303,7 @@ extension Shell {
             sub.dynamicVariables.lineOffset = lineOffset
             var last = ExitStatus.success
             for node in parts {
-                last = try await sub.execute(node)
+                last = try await sub.executeSubstituted(node)
                 sub.lastExitStatus = last
             }
             return last

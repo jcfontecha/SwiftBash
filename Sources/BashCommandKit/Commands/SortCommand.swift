@@ -199,7 +199,7 @@ public struct SortCommand: ParsableBashCommand {
                     let text = String(decoding: data, as: UTF8.self)
                     lines.append(contentsOf: SortCommand.splitLines(text))
                 } catch {
-                    Shell.bashCurrent.stderr("sort: \(file): \(error)\n")
+                    Shell.bashCurrent.stderr("sort: \(file): \(error.shellReason)\n")
                     return .failure(.failure)
                 }
             }
@@ -239,7 +239,7 @@ public struct SortCommand: ParsableBashCommand {
             do {
                 try await Shell.bashCurrent.writeData(Data(output.utf8), toPath: outPath, append: false)
             } catch {
-                Shell.bashCurrent.stderr("sort: \(outPath): \(error)\n")
+                Shell.bashCurrent.stderr("sort: \(outPath): \(error.shellReason)\n")
                 return .failure
             }
         } else {

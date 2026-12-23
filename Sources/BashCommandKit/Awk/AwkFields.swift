@@ -7,6 +7,7 @@ enum AwkFields {
     /// Split a line into fields per current FS. Empty input → no fields.
     static func split(_ line: String, fs fieldSep: String) -> [String] {
         if line.isEmpty { return [] }
+        if fieldSep.isEmpty { return line.map { String($0) } }
         if fieldSep == " " {
             // Default: any run of whitespace; trim leading/trailing.
             return line.split(omittingEmptySubsequences: true,

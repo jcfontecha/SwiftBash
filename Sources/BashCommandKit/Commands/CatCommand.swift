@@ -142,7 +142,7 @@ public struct CatCommand: ParsableBashCommand {
                 Shell.bashCurrent.stderr("cat: \(path): Is a directory\n")
                 hadError = true
             } catch {
-                Shell.bashCurrent.stderr("cat: \(path): \(error)\n")
+                Shell.bashCurrent.stderr("cat: \(path): \(error.shellReason)\n")
                 hadError = true
             }
         }
@@ -167,7 +167,7 @@ public struct CatCommand: ParsableBashCommand {
                 Shell.bashCurrent.stderr("cat: \(path): Is a directory\n")
                 hadError = true
             } catch {
-                Shell.bashCurrent.stderr("cat: \(path): \(error)\n")
+                Shell.bashCurrent.stderr("cat: \(path): \(error.shellReason)\n")
                 hadError = true
             }
         }

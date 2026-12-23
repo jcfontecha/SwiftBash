@@ -128,7 +128,7 @@ public struct SplitCommand: ParsableBashCommand {
                 data = try await Shell.bashCurrent.readDataAtPath(inputPath)
             }
         } catch {
-            Shell.bashCurrent.stderr("split: \(inputPath): \(error)\n")
+            Shell.bashCurrent.stderr("split: \(inputPath): \(error.shellReason)\n")
             return ExitStatus(2)
         }
 
@@ -147,7 +147,7 @@ public struct SplitCommand: ParsableBashCommand {
             do {
                 try await Shell.bashCurrent.writeData(chunk, toPath: path, append: false)
             } catch {
-                Shell.bashCurrent.stderr("split: \(path): \(error)\n")
+                Shell.bashCurrent.stderr("split: \(path): \(error.shellReason)\n")
                 return .failure
             }
         }

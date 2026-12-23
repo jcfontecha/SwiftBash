@@ -86,7 +86,7 @@ public struct LsCommand: ParsableBashCommand {
                     directories.append(Entry(name: path, meta: meta))
                 }
             } catch {
-                Shell.bashCurrent.stderr("ls: \(path): \(error)\n")
+                Shell.bashCurrent.stderr("ls: \(path): \(error.shellReason)\n")
                 hadError = true
             }
         }
@@ -107,7 +107,7 @@ public struct LsCommand: ParsableBashCommand {
                                         showHeader: targets.count > 1 || recursive,
                                         leadingNewline: index > 0 || !files.isEmpty)
             } catch {
-                Shell.bashCurrent.stderr("ls: \(directory.name): \(error)\n")
+                Shell.bashCurrent.stderr("ls: \(directory.name): \(error.shellReason)\n")
                 hadError = true
             }
         }

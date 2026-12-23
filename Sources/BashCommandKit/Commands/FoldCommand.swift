@@ -46,7 +46,7 @@ public struct FoldCommand: ParsableBashCommand {
                 Shell.bashCurrent.stdout(FoldCommand.fold(text, width: width,
                                                           atSpaces: atSpaces, byBytes: byBytes))
             } catch {
-                Shell.bashCurrent.stderr("fold: \(file): \(error)\n")
+                Shell.bashCurrent.stderr("fold: \(file): \(error.shellReason)\n")
                 hadError = true
             }
         }

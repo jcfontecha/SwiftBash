@@ -56,7 +56,7 @@ import Testing
     @Test func floatIncrement() async throws {
         let cap = makeShell()
         try await cap.shell.run("seq 1 0.5 2")
-        #expect(cap.stdout == "1\n1.5\n2\n")
+        #expect(cap.stdout == "1.0\n1.5\n2.0\n")
     }
 
     @Test func tooManyArgsFails() async throws {

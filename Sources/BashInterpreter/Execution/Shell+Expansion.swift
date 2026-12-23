@@ -236,7 +236,7 @@ extension Shell {
         let lineOffset = currentLineNumber - lineNumber(for: node.range.lowerBound)
         let status = try await runSubshell(stdout: sink, commandSubstitution: true) {
             $0.dynamicVariables.lineOffset = lineOffset
-            return try await $0.execute(node)
+            return try await $0.executeSubstituted(node)
         }
         recordCommandSubstitution(status)
         sink.finish()

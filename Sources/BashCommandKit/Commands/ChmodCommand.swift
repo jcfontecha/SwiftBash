@@ -44,7 +44,7 @@ public struct ChmodCommand: ParsableBashCommand {
                                     symbolic: symbolic,
                                     octalMode: octalMode)
             } catch {
-                Shell.bashCurrent.stderr("chmod: \(file): \(error)\n")
+                Shell.bashCurrent.stderr("chmod: \(file): \(error.shellReason)\n")
                 hadError = true
             }
         }

@@ -59,7 +59,7 @@ public struct TruncateCommand: ParsableBashCommand {
                 try await Shell.bashCurrent.fileSystem.writeData(
                     newData, to: resolved, append: false)
             } catch {
-                Shell.bashCurrent.stderr("truncate: \(file): \(error)\n")
+                Shell.bashCurrent.stderr("truncate: \(file): \(error.shellReason)\n")
                 hadError = true
             }
         }

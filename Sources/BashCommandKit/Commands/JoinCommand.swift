@@ -64,7 +64,7 @@ public struct JoinCommand: ParsableBashCommand {
                 return String(decoding: data, as: UTF8.self)
             }
         } catch {
-            Shell.bashCurrent.stderr("join: \(error)\n")
+            Shell.bashCurrent.stderr("join: \(error.shellReason)\n")
             return .failure
         }
         let lines1 = SortCommand.splitLines(texts[0])

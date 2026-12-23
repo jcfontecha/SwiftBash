@@ -324,17 +324,26 @@ struct AwkParserState {
     mutating func parseRedirection() throws -> AwkOutput? {
         if check(.gt) {
             advance()
-            return AwkOutput(kind: .write, target: try parsePrimary(inPrint: false))
+            return AwkOutput(kind: .write, target: try parseRedirectTarget())
         }
         if check(.append) {
             advance()
-            return AwkOutput(kind: .append, target: try parsePrimary(inPrint: false))
+            return AwkOutput(kind: .append, target: try parseRedirectTarget())
         }
         if check(.pipe) {
             advance()
-            return AwkOutput(kind: .pipe, target: try parsePrimary(inPrint: false))
+            return AwkOutput(kind: .pipe, target: try parseRedirectTarget())
         }
         return nil
+    }
+
+    /// A file name may be built from pieces, `"part" NR ".txt"`.
+    mutating func parseRedirectTarget() throws -> AwkExpr {
+        var target = try parsePrimary(inPrint: false)
+        while canStartExpression() {
+            target = .binary(.concat, target, try parsePrimary(inPrint: false))
+        }
+        return target
     }
 
     func isPrintEnd() -> Bool {

@@ -78,20 +78,23 @@ extension SedExecutor {
 
     // Expand sed's replacement syntax into the literal output:
     // `&` and `\0` → whole match, `\1`..`\9` → groups, `\n/\t/\r`
-    // → control chars, `\\` → `\`, other `\X` → `X`.
+    // → control chars, `\\` → `\`, other `\X` → `X`. `\U` `\L` change
+    // the case of what follows until `\E`; `\u` `\l` that of the next
+    // character.
     // Replacement expansion: backslash-escape dispatch table (one char
     // each for &, n, t, r, \, digits 0-9). Each `if` is a tiny one-line
     // case; pulling them apart would just scatter the table.
     // swiftlint:disable:next cyclomatic_complexity
     func expandReplacement(_ rep: String, match: NSTextCheckingResult, in source: String) -> String {
         let nsstr = source as NSString
-        var out = ""
+        var out = ReplacementText()
         let chars = Array(rep)
         var index = 0
         while index < chars.count {
             let char = chars[index]
             if char == "\\", index + 1 < chars.count {
                 let next = chars[index + 1]
+                if "ULEul".contains(next) { out.change(next); index += 2; continue }
                 if next == "&" { out += "&"; index += 2; continue }
                 if next == "n" { out += "\n"; index += 2; continue }
                 if next == "t" { out += "\t"; index += 2; continue }
@@ -110,13 +113,13 @@ extension SedExecutor {
                     index += 2
                     continue
                 }
-                out.append(next); index += 2; continue
+                out += String(next); index += 2; continue
             }
             if char == "&" {
                 out += nsstr.substring(with: match.range); index += 1; continue
             }
-            out.append(char); index += 1
+            out += String(char); index += 1
         }
-        return out
+        return out.text
     }
 }

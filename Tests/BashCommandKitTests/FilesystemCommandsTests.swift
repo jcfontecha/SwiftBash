@@ -178,7 +178,7 @@ import Foundation
         try await cap.shell.run("mkdir sub")
         let status = try await cap.shell.run("cp sub dst")
         #expect(status == .failure)
-        #expect(cap.stderr.contains("is a directory"))
+        #expect(cap.stderr == "cp: -r not specified; omitting directory 'sub'\n")
     }
 
     @Test func cpDashRCopiesDirectoryTree() async throws {

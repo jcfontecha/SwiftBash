@@ -65,16 +65,23 @@ public struct SeqCommand: ParsableBashCommand {
             return .failure
         }
 
+        // Every value shows as many decimals as the most precise of
+        // FIRST and STEP: `seq 0 0.5 1` is 0.0, 0.5, 1.0.
+        let decimals = positional.dropLast()
+            .map { $0.split(separator: ".", maxSplits: 1).dropFirst().first?.count ?? 0 }.max() ?? 0
+        let format = parsedArgs.format ?? "%.\(decimals)f"
         var values: [String] = []
-        var current = first
+        var index = 0.0
         let ascending = step > 0
-        while (ascending && current <= last + 1e-9) || (!ascending && current >= last - 1e-9) {
+        while true {
+            let current = first + index * step
+            guard ascending ? current <= last + 1e-9 : current >= last - 1e-9 else { break }
             // Pure-CPU loop on a user-controlled count; honour
             // cancellation every iteration so `seq 1 1000000000` &
             // `kill $!` actually stops.
             try Task.checkCancellation()
-            values.append(format(current))
-            current += step
+            values.append(String(format: format, current))
+            index += 1
         }
         if equalWidth, let width = values.map({ widthIgnoringSign($0) }).max() {
             values = values.map { padLeftZeros($0, toWidth: width) }
@@ -86,6 +93,7 @@ public struct SeqCommand: ParsableBashCommand {
     private struct ParsedArgs {
         var separator: String
         var equalWidth: Bool
+        var format: String?
         var positional: [String]
     }
 
@@ -97,6 +105,7 @@ public struct SeqCommand: ParsableBashCommand {
     private func parseArgs() -> ArgResult {
         var separator = "\n"
         var equalWidth = false
+        var format: String?
         var positional: [String] = []
 
         var index = 0
@@ -129,23 +138,17 @@ public struct SeqCommand: ParsableBashCommand {
                     Shell.bashCurrent.stderr("seq: option requires an argument: \(arg)\n")
                     return .failure(ExitStatus(2))
                 }
-                // We support the simplest case: pass-through the format
-                // and use it via String(format:). Bash's seq accepts
-                // anything printf accepts.
-                _ = rawArgv[index + 1] // currently unused — emit unformatted
+                guard rawArgv[index + 1].wholeMatch(of: #/[^%]*%[-+ 0#]*\d*(\.\d+)?[aefgAEFG][^%]*/#) != nil else {
+                    Shell.bashCurrent.stderr("seq: invalid format: \(rawArgv[index + 1])\n")
+                    return .failure(.failure)
+                }
+                format = rawArgv[index + 1]
                 index += 2; continue
             }
             // `-NUM` and bare numbers are positional.
             positional.append(arg); index += 1
         }
-        return .success(ParsedArgs(separator: separator, equalWidth: equalWidth, positional: positional))
-    }
-
-    private func format(_ num: Double) -> String {
-        if num == num.rounded(), abs(num) < 1e15 {
-            return String(Int64(num))
-        }
-        return String(num)
+        return .success(ParsedArgs(separator: separator, equalWidth: equalWidth, format: format, positional: positional))
     }
 
     private func isNumericArg(_ arg: String) -> Bool {

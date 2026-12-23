@@ -34,7 +34,7 @@ public struct RevCommand: ParsableBashCommand {
                     Shell.bashCurrent.stdout(String(line.reversed()) + "\n")
                 }
             } catch {
-                Shell.bashCurrent.stderr("rev: \(file): \(error)\n")
+                Shell.bashCurrent.stderr("rev: \(file): \(error.shellReason)\n")
                 hadError = true
             }
         }

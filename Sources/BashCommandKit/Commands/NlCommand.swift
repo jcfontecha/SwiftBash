@@ -144,7 +144,7 @@ public struct NlCommand: ParsableBashCommand {
                 Shell.bashCurrent.stderr("nl: \(path): Is a directory\n")
                 hadError = true
             } catch {
-                Shell.bashCurrent.stderr("nl: \(path): \(error)\n")
+                Shell.bashCurrent.stderr("nl: \(path): \(error.shellReason)\n")
                 hadError = true
             }
         }

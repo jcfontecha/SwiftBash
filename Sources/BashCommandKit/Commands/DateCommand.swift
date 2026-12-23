@@ -34,6 +34,7 @@ public struct DateCommand: ParsableBashCommand {
     public mutating func execute() async throws -> ExitStatus {
         var format = "%a %b %e %H:%M:%S %Z %Y"
         var utc = false
+        var epoch = time_t(Date().timeIntervalSince1970)
 
         var idx = 0
         while idx < rawArgv.count {
@@ -75,13 +76,17 @@ public struct DateCommand: ParsableBashCommand {
                 format = String(arg.dropFirst())
                 idx += 1; continue
             }
-            // Unknown option / extra positional. Real `date` accepts
-            // `-r SECONDS` and `-d STRING` but those are out of scope.
+            // `-d @SECONDS` (GNU) and `-r SECONDS` (BSD). Dates written
+            // out in words are out of scope.
+            if arg == "-d" || arg == "-r" || arg == "--date", idx + 1 < rawArgv.count,
+               let seconds = time_t(rawArgv[idx + 1].drop { $0 == "@" }) {
+                epoch = seconds
+                idx += 2; continue
+            }
             Shell.bashCurrent.stderr("date: unknown argument: \(arg)\n")
             return ExitStatus(2)
         }
 
-        var epoch = time_t(Date().timeIntervalSince1970)
         var broken = tm()
         #if os(Windows)
         if utc {

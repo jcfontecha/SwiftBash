@@ -25,7 +25,7 @@ public struct TouchCommand: ParsableBashCommand {
             do {
                 try await Shell.bashCurrent.fileSystem.touch(resolved)
             } catch {
-                Shell.bashCurrent.stderr("touch: \(path): \(error)\n")
+                Shell.bashCurrent.stderr("touch: \(path): \(error.shellReason)\n")
                 hadError = true
             }
         }

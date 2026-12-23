@@ -57,7 +57,7 @@ public struct Md5Command: ParsableBashCommand {
                     ? digest + "\n"
                     : "MD5 (\(file)) = \(digest)\n")
             } catch {
-                Shell.bashCurrent.stderr("md5: \(file): \(error)\n")
+                Shell.bashCurrent.stderr("md5: \(file): \(error.shellReason)\n")
                 hadError = true
             }
         }

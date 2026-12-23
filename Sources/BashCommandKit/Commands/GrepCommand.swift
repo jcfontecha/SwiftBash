@@ -91,7 +91,7 @@ public struct GrepCommand: ParsableBashCommand {
             do {
                 meta = try await Shell.bashCurrent.metadataAtPath(file)
             } catch {
-                Shell.bashCurrent.stderr("grep: \(file): \(error)\n")
+                Shell.bashCurrent.stderr("grep: \(file): \(error.shellReason)\n")
                 missed = true
                 continue
             }
@@ -126,7 +126,7 @@ public struct GrepCommand: ParsableBashCommand {
             entries = try await Shell.bashCurrent.fileSystem
                 .list(absolutePath).map(\.name)
         } catch {
-            Shell.bashCurrent.stderr("grep: \(displayPath): \(error)\n")
+            Shell.bashCurrent.stderr("grep: \(displayPath): \(error.shellReason)\n")
             return []
         }
         for name in entries.sorted() {
@@ -162,7 +162,7 @@ public struct GrepCommand: ParsableBashCommand {
             let stream = try await Shell.bashCurrent.openInputPath(absolutePath)
             return Source(displayName: displayPath, input: stream)
         } catch {
-            Shell.bashCurrent.stderr("grep: \(displayPath): \(error)\n")
+            Shell.bashCurrent.stderr("grep: \(displayPath): \(error.shellReason)\n")
             return nil
         }
     }

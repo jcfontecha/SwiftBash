@@ -32,7 +32,7 @@ func runSum(
             let data = try await Shell.bashCurrent.readDataAtPath(file)
             Shell.bashCurrent.stdout("\(hash(data))  \(file)\n")
         } catch {
-            Shell.bashCurrent.stderr("\(file): \(error)\n")
+            Shell.bashCurrent.stderr("\(file): \(error.shellReason)\n")
             hadError = true
         }
     }

@@ -24,12 +24,12 @@ public struct TimeCommand: Command {
             return ExitStatus(2)
         }
         let start = Date()
-        let line = args.map(shellQuote).joined(separator: " ")
+        let line = args.map(\.shellQuoted).joined(separator: " ")
         let status: ExitStatus
         do {
             status = try await Shell.bashCurrent.run(line)
         } catch {
-            Shell.bashCurrent.stderr("time: \(error)\n")
+            Shell.bashCurrent.stderr("time: \(error.shellReason)\n")
             return ExitStatus(126)
         }
         let elapsed = Date().timeIntervalSince(start)
@@ -42,12 +42,6 @@ public struct TimeCommand: Command {
         let mins = Int(seconds / 60)
         let secs = seconds - Double(mins) * 60
         return String(format: "%dm%.3fs", mins, secs)
-    }
-
-    private func shellQuote(_ source: String) -> String {
-        let safe = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@%+=:,./-_")
-        if !source.isEmpty && source.allSatisfy({ safe.contains($0) }) { return source }
-        return "'" + source.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 }
 
@@ -96,7 +90,7 @@ public struct TimeoutCommand: Command {
             return ExitStatus(2)
         }
         let cmd = Array(args.dropFirst())
-        let line = cmd.map(shellQuote).joined(separator: " ")
+        let line = cmd.map(\.shellQuoted).joined(separator: " ")
 
         // Race the command against a sleep. The interpreter doesn't
         // give us a way to actually kill an in-flight `Shell.bashCurrent.run`, so
@@ -142,11 +136,5 @@ public struct TimeoutCommand: Command {
         }
         guard let value = Double(rest), value >= 0 else { return nil }
         return value * mult
-    }
-
-    private func shellQuote(_ source: String) -> String {
-        let safe = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@%+=:,./-_")
-        if !source.isEmpty && source.allSatisfy({ safe.contains($0) }) { return source }
-        return "'" + source.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 }

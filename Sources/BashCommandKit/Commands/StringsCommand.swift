@@ -65,7 +65,7 @@ public struct StringsCommand: ParsableBashCommand {
                 }
                 emit(data, minLen: minLen)
             } catch {
-                Shell.bashCurrent.stderr("strings: \(file): \(error)\n")
+                Shell.bashCurrent.stderr("strings: \(file): \(error.shellReason)\n")
                 hadError = true
             }
         }

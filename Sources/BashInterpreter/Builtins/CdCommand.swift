@@ -69,7 +69,7 @@ public struct CdCommand: Command {
         guard let meta = try? await Shell.bashCurrent.fileSystem.metadata(absolute),
               meta.kind == .directory
         else {
-            Shell.bashCurrent.stderr("cd: no such file or directory: \(target)\n")
+            Shell.bashCurrent.stderr("cd: \(target): No such file or directory\n")
             return .failure
         }
         if physical {

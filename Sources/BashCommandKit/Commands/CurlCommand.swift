@@ -47,7 +47,7 @@ public struct CurlCommand: ParsableBashCommand {
             Shell.bashCurrent.stderr("curl: option \(opt): requires an argument\n")
             return ExitStatus(2)
         } catch {
-            Shell.bashCurrent.stderr("curl: \(error)\n")
+            Shell.bashCurrent.stderr("curl: \(error.shellReason)\n")
             return ExitStatus(2)
         }
 

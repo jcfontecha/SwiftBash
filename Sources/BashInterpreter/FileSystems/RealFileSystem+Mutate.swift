@@ -17,8 +17,7 @@ extension RealFileSystem {
         } catch let error as NSError where error.code == NSFileWriteNoPermissionError {
             throw FileSystemError.permissionDenied(path)
         } catch {
-            throw FileSystemError.io(
-                "mkdir \(path) failed: \(error.localizedDescription)")
+            throw FileSystemError.io(error.localizedDescription)
         }
     }
 
@@ -55,8 +54,7 @@ extension RealFileSystem {
         } catch let error as NSError where error.code == NSFileWriteFileExistsError {
             throw FileSystemError.alreadyExists(to)
         } catch {
-            throw FileSystemError.io(
-                "mv \(from) \(to) failed: \(error.localizedDescription)")
+            throw FileSystemError.io(error.localizedDescription)
         }
     }
 
@@ -70,8 +68,7 @@ extension RealFileSystem {
         } catch let error as NSError where error.code == NSFileWriteFileExistsError {
             throw FileSystemError.alreadyExists(to)
         } catch {
-            throw FileSystemError.io(
-                "cp \(from) \(to) failed: \(error.localizedDescription)")
+            throw FileSystemError.io(error.localizedDescription)
         }
     }
 }

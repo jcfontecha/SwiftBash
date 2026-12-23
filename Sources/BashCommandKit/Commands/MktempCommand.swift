@@ -72,7 +72,7 @@ public struct MktempCommand: ParsableBashCommand {
             }
         } catch {
             if !quiet {
-                Shell.bashCurrent.stderr("mktemp: \(path): \(error)\n")
+                Shell.bashCurrent.stderr("mktemp: \(path): \(error.shellReason)\n")
             }
             return .failure
         }

@@ -10,6 +10,7 @@ public final class AwkContext: @unchecked Sendable {
     // swiftlint:disable:next identifier_name
     public var FS: String = " "
     public var OFS: String = " "
+    public var RS: String = "\n"
     public var ORS: String = "\n"
     public var OFMT: String = "%.6g"
     // AWK spec-defined variable name.

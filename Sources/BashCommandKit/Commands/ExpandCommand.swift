@@ -40,7 +40,7 @@ public struct ExpandCommand: ParsableBashCommand {
                 Shell.bashCurrent.stdout(ExpandCommand.expand(
                     text, stops: stops, initialOnly: initialOnly))
             } catch {
-                Shell.bashCurrent.stderr("expand: \(file): \(error)\n")
+                Shell.bashCurrent.stderr("expand: \(file): \(error.shellReason)\n")
                 hadError = true
             }
         }

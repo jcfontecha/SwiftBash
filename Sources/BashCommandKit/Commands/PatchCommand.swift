@@ -103,7 +103,7 @@ public struct PatchCommand: ParsableBashCommand {
                 patchText = await Shell.bashCurrent.stdin.readAllString()
             }
         } catch {
-            Shell.bashCurrent.stderr("patch: \(error)\n")
+            Shell.bashCurrent.stderr("patch: \(error.shellReason)\n")
             return .failure
         }
 
@@ -142,7 +142,7 @@ public struct PatchCommand: ParsableBashCommand {
                 // swiftlint:disable:next optional_data_string_conversion
                 original = SortCommand.splitLines(String(decoding: data, as: UTF8.self))
             } catch {
-                Shell.bashCurrent.stderr("patch: \(relPath): \(error)\n")
+                Shell.bashCurrent.stderr("patch: \(relPath): \(error.shellReason)\n")
                 hadError = true; continue
             }
             do {

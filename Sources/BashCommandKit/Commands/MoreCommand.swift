@@ -91,7 +91,7 @@ public struct MoreCommand: ParsableBashCommand {
                 hadFileError = true
                 continue
             } catch {
-                shell.stderr("more: \(file): \(error)\n")
+                shell.stderr("more: \(file): \(error.shellReason)\n")
                 hadFileError = true
                 continue
             }

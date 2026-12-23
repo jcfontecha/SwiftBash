@@ -34,6 +34,7 @@ public struct DiffCommand: ParsableBashCommand {
     public mutating func execute() async throws -> ExitStatus {
         var unifiedContext: Int?
         var files: [String] = []
+        var brief = false
 
         var idx = 0
         while idx < rawArgv.count {
@@ -51,6 +52,7 @@ public struct DiffCommand: ParsableBashCommand {
                 }
                 unifiedContext = 3; idx += 1; continue
             }
+            if arg == "-q" || arg == "--brief" { brief = true; idx += 1; continue }
             // `-uN` combined.
             if arg.hasPrefix("-u"), let num = Int(arg.dropFirst(2)) {
                 unifiedContext = num; idx += 1; continue
@@ -87,6 +89,10 @@ public struct DiffCommand: ParsableBashCommand {
         if aLines == bLines { return .success }
 
         let merged = Self.mergeLines(old: aLines, new: bLines)
+        if brief {
+            Shell.bashCurrent.stdout("Files \(files[0]) and \(files[1]) differ\n")
+            return .failure
+        }
         let output: String
         if let ctx = unifiedContext {
             output = Self.renderUnified(
@@ -116,7 +122,7 @@ public struct DiffCommand: ParsableBashCommand {
             let text = String(decoding: data, as: UTF8.self)
             return SortCommand.splitLines(text)
         } catch {
-            throw DiffError(message: "\(path): \(error)")
+            throw DiffError(message: "\(path): \(error.shellReason)")
         }
     }
 

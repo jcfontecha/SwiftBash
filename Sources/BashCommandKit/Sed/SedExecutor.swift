@@ -11,17 +11,20 @@ final class SedExecutor {
     let silent: Bool
     let limits: SedExecutionLimits
     let filename: String?
+    /// What ends a line: `\n`, or a null byte with `-z`.
+    let separator: String
 
     /// Cumulative pending file-write contents, flushed after the run.
     var pendingFileWrites: [String: String] = [:]
 
     init(commands: [SedCommandNode], silent: Bool,
          limits: SedExecutionLimits = SedExecutionLimits(),
-         filename: String? = nil) {
+         filename: String? = nil, separator: String = "\n") {
         self.commands = commands
         self.silent = silent
         self.limits = limits
         self.filename = filename
+        self.separator = separator
     }
 
     // Run the script over `lines` (already split by `\n`). Returns the
@@ -98,12 +101,12 @@ final class SedExecutor {
 
             // n command output (respects silent mode)
             if !silent {
-                for line in state.nCommandOutput { output += line + "\n" }
+                for line in state.nCommandOutput { output += line + separator }
             }
 
             // = / l / F / p outputs
             let hadExplicit = !state.lineNumberOutput.isEmpty
-            for line in state.lineNumberOutput { output += line + "\n" }
+            for line in state.lineNumberOutput { output += line + separator }
 
             var inserts: [String] = []
             var appends: [String] = []
@@ -113,25 +116,25 @@ final class SedExecutor {
                 case .append(let text): appends.append(text)
                 }
             }
-            for text in inserts { output += text + "\n" }
+            for text in inserts { output += text + separator }
 
             var hadPatternSpaceOutput = false
             if !state.deleted && !state.quitSilent {
                 if silent {
                     if state.printed {
-                        output += state.patternSpace + "\n"
+                        output += state.patternSpace + separator
                         hadPatternSpaceOutput = true
                     }
                 } else {
-                    output += state.patternSpace + "\n"
+                    output += state.patternSpace + separator
                     hadPatternSpaceOutput = true
                 }
             } else if let changed = state.changedText {
-                output += changed + "\n"
+                output += changed + separator
                 hadPatternSpaceOutput = true
             }
 
-            for text in appends { output += text + "\n" }
+            for text in appends { output += text + separator }
             lastWasAutoPrint = (hadExplicit || hadPatternSpaceOutput) && appends.isEmpty
 
             if let err = state.errorMessage {
@@ -146,7 +149,7 @@ final class SedExecutor {
             lineIndex += 1
         }
 
-        if !inputEndsWithNewline && lastWasAutoPrint && output.hasSuffix("\n") {
+        if !inputEndsWithNewline && lastWasAutoPrint && output.hasSuffix(separator) {
             output.removeLast()
         }
         return RunResult(output: output, exitCode: exitCode, errorMessage: nil)
@@ -158,9 +161,9 @@ final class SedExecutor {
         let errorMessage: String?
     }
 
-    static func splitLines(_ text: String) -> [String] {
+    static func splitLines(_ text: String, at separator: String = "\n") -> [String] {
         if text.isEmpty { return [] }
-        var parts = text.components(separatedBy: "\n")
+        var parts = text.components(separatedBy: separator)
         if parts.last == "" { parts.removeLast() }
         return parts
     }

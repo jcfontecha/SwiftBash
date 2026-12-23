@@ -36,7 +36,7 @@ public struct CmpCommand: ParsableBashCommand {
             dataA = try await readOperand(files[0])
             dataB = try await readOperand(files[1])
         } catch {
-            Shell.bashCurrent.stderr("cmp: \(error)\n")
+            Shell.bashCurrent.stderr("cmp: \(error.shellReason)\n")
             return ExitStatus(2)
         }
         let count = min(dataA.count, dataB.count)

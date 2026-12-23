@@ -67,7 +67,7 @@ extension Shell {
             let target = try await expand(word: output)
             // `set -C`: `>` won't overwrite an existing file; `>|` will.
             if type == ">" { try await refuseClobbering(target) }
-            let sink = try await openOutputPath(target, append: false)
+            let sink = try await openRedirectOutput(target, append: false)
             openedSinks.append(sink)
             bind(outputSink: sink, toFd: input ?? 1)
 
@@ -75,20 +75,20 @@ extension Shell {
             // stdout and stderr both to one file.
             let target = try await expand(word: output)
             if type == "&>" { try await refuseClobbering(target) }
-            let sink = try await openOutputPath(target, append: type == "&>>")
+            let sink = try await openRedirectOutput(target, append: type == "&>>")
             openedSinks.append(sink)
             stdout = sink
             stderr = sink
 
         case ">>":
             let target = try await expand(word: output)
-            let sink = try await openOutputPath(target, append: true)
+            let sink = try await openRedirectOutput(target, append: true)
             openedSinks.append(sink)
             bind(outputSink: sink, toFd: input ?? 1)
 
         case "<":
             let target = try await expand(word: output)
-            stdin = try await openInputPath(target)
+            stdin = try await openRedirectInput(target)
 
         case "<<", "<<-":
             // Heredoc. The parser captures the body as `.heredoc(value:)`.
@@ -140,7 +140,7 @@ extension Shell {
                         "redirect operand not a file descriptor: \(rhs)")
                 }
                 try await refuseClobbering(rhs)
-                let sink = try await openOutputPath(rhs, append: false)
+                let sink = try await openRedirectOutput(rhs, append: false)
                 openedSinks.append(sink)
                 stdout = sink
                 stderr = sink
@@ -168,6 +168,22 @@ extension Shell {
         default:
             throw BashInterpreterError.unimplemented(
                 "redirect operator: \(type)")
+        }
+    }
+
+    private func openRedirectOutput(_ target: String, append: Bool) async throws -> OutputSink {
+        do {
+            return try await openOutputPath(target, append: append)
+        } catch let error as FileSystemError {
+            throw error.naming(target)
+        }
+    }
+
+    private func openRedirectInput(_ target: String) async throws -> InputSource {
+        do {
+            return try await openInputPath(target)
+        } catch let error as FileSystemError {
+            throw error.naming(target)
         }
     }
 

@@ -8,9 +8,8 @@ import Foundation
 /// store under `key`; without `-A` the name would be treated as an
 /// indexed array and `key` would be an integer subscript.
 ///
-/// Other `declare` flags (`-r`, `-x`, `-i`, `-a`, etc.) are accepted
-/// silently — most scripts use `declare -A` and `declare -r` /
-/// `declare -i` rarely change observable behaviour.
+/// `-r` makes the names read-only. The other flags (`-x`, `-i`, `-a`)
+/// are accepted silently: they rarely change observable behaviour.
 public struct DeclareCommand: Command {
     public let name: String
     public init(name: String = "declare") { self.name = name }
@@ -19,6 +18,7 @@ public struct DeclareCommand: Command {
         var index = 1
         var associative = false
         var global = false
+        var readonly = false
 
         // Option pass — accept multiple flags, e.g. `declare -Ar map`.
         while index < argv.count, argv[index].hasPrefix("-"), argv[index] != "-" {
@@ -26,7 +26,8 @@ public struct DeclareCommand: Command {
                 switch char {
                 case "A": associative = true
                 case "g": global = true
-                case "r", "x", "i", "a": break
+                case "r": readonly = true
+                case "x", "i", "a": break
                 default:
                     Shell.bashCurrent.stderr("declare: -\(char): invalid option\n")
                     return ExitStatus(2)
@@ -44,6 +45,11 @@ public struct DeclareCommand: Command {
         for raw in argv[index...]
         where !applyAssignment(raw, associative: associative, makesLocal: makesLocal) {
             status = .failure
+        }
+        if readonly, !makesLocal {
+            for raw in argv[index...] {
+                Shell.bashCurrent.dynamicVariables.readonly.insert(String(raw.prefix { $0 != "=" }))
+            }
         }
         return status
     }

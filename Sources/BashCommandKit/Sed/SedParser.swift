@@ -546,6 +546,10 @@ public enum SedParser {
                chars[pos + 1] == " " || chars[pos + 1] == "\t" {
                 pos += 1
             }
+            // GNU's one-liner `1i\text`.
+            else if !atEnd, chars[pos] == "\\", pos + 1 < chars.count, chars[pos + 1] != "\n" {
+                pos += 1
+            }
             // If a `\<newline>` was the only thing, we are now positioned
             // at the newline — consume it.
             if !atEnd, chars[pos] == "\n" { pos += 1 }

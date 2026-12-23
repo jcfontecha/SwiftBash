@@ -114,7 +114,7 @@ public struct HeadCommand: ParsableBashCommand {
                     try await emitBytes(file, count: count, trailing: bytesTrailing)
                 }
             } catch {
-                Shell.bashCurrent.stderr("head: \(file): \(error)\n")
+                Shell.bashCurrent.stderr("head: \(file): \(error.shellReason)\n")
                 hadError = true
             }
         }

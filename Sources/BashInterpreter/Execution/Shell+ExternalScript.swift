@@ -35,7 +35,6 @@ extension Shell {
     func dispatchAsExternalScriptIfApplicable(
         argv: [String]
     ) async throws -> ExitStatus? {
-        guard !scriptInterpreters.isEmpty else { return nil }
         guard let head = argv.first, looksLikePath(head) else { return nil }
 
         let resolved = resolvePath(head)
@@ -130,13 +129,14 @@ extension Shell {
         // on a host with no python registration), keep the previous
         // behaviour and return `nil`. Falling back to bash there
         // would mangle the user's actual interpreter intent.
-        if shebangLine == nil, looksLikeTextScript(data) {
+        let interpreter = shebangLine.flatMap { parseShebangLine($0)?.interpreter }
+        if shebangLine == nil || ["bash", "sh", "dash"].contains(interpreter), looksLikeTextScript(data) {
             let sub = childProcess()
             sub.scriptName = resolved
             sub.scriptFile = resolved
             sub.positionalParameters = Array(argv.dropFirst())
             return try await sub.withCurrent {
-                try await sub.run(raw)
+                try await sub.run(rewritten)
             }
         }
 

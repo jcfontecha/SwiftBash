@@ -20,6 +20,12 @@ public struct RmCommand: ParsableBashCommand {
           help: "Ignore missing files and never prompt.")
     public var force: Bool = false
 
+    @Flag(name: [.short, .long], help: "Name each path as it is removed.")
+    public var verbose: Bool = false
+
+    @Flag(name: .customShort("d"), help: "Remove empty directories.")
+    public var emptyDirectories: Bool = false
+
     public init() {}
 
     public mutating func execute() async throws -> ExitStatus {
@@ -32,14 +38,16 @@ public struct RmCommand: ParsableBashCommand {
         for path in paths {
             let resolved = Shell.bashCurrent.resolvePath(path)
             do {
+                if !recursive, !emptyDirectories,
+                   try await Shell.bashCurrent.fileSystem.metadata(resolved)?.kind == .directory {
+                    throw FileSystemError.isADirectory(resolved)
+                }
                 try await Shell.bashCurrent.fileSystem.remove(resolved, recursive: recursive)
+                if verbose { Shell.bashCurrent.stdout("removed '\(path)'\n") }
             } catch FileSystemError.notFound where force {
                 continue
-            } catch FileSystemError.isADirectory {
-                Shell.bashCurrent.stderr("rm: \(path): is a directory\n")
-                hadError = true
             } catch {
-                Shell.bashCurrent.stderr("rm: \(path): \(error)\n")
+                Shell.bashCurrent.stderr("rm: cannot remove '\(path)': \(error.shellReason)\n")
                 hadError = true
             }
         }

@@ -192,7 +192,7 @@ public struct BashCommand: Command {
             _ = try BashSyntax.parse(src)
             return .success
         } catch {
-            Shell.bashCurrent.stderr("\(name): \(error)\n")
+            Shell.bashCurrent.stderr("\(name): \(error.shellReason)\n")
             return ExitStatus(2)
         }
     }

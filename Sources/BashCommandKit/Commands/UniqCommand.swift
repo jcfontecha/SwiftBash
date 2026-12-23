@@ -49,7 +49,7 @@ public struct UniqCommand: ParsableBashCommand {
                 let text = String(decoding: data, as: UTF8.self)
                 lines = SortCommand.splitLines(text)
             } catch {
-                Shell.bashCurrent.stderr("uniq: \(file): \(error)\n")
+                Shell.bashCurrent.stderr("uniq: \(file): \(error.shellReason)\n")
                 return .failure
             }
         } else {
@@ -69,7 +69,7 @@ public struct UniqCommand: ParsableBashCommand {
             if count {
                 // Match BSD `uniq -c`: 4-char right-aligned count, one
                 // space, then the line.
-                Shell.bashCurrent.stdout(String(format: "%4d %@\n",
+                Shell.bashCurrent.stdout(String(format: "%7d %@\n",
                                     run, lines[index] as NSString))
             } else {
                 Shell.bashCurrent.stdout(lines[index] + "\n")

@@ -94,7 +94,7 @@ public struct DuCommand: ParsableBashCommand {
                     Shell.bashCurrent.stdout("\(formatSize(total, unit: unit))\t\(path)\n")
                 }
             } catch {
-                Shell.bashCurrent.stderr("du: \(path): \(error)\n")
+                Shell.bashCurrent.stderr("du: \(path): \(error.shellReason)\n")
                 hadError = true
             }
         }
@@ -117,7 +117,7 @@ public struct DuCommand: ParsableBashCommand {
             throw FileSystemError.notFound(abs)
         }
         if meta.kind != .directory {
-            if options.allFiles && !options.summarize {
+            if (options.allFiles || depth == 0) && !options.summarize {
                 Shell.bashCurrent.stdout("\(formatSize(meta.size, unit: options.unit))\t\(displayPath)\n")
             }
             return meta.size

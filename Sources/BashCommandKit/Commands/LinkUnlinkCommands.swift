@@ -27,7 +27,7 @@ public struct LinkCommand: ParsableBashCommand {
             try await Shell.bashCurrent.fileSystem.hardlink(target: src, at: dst)
             return .success
         } catch {
-            Shell.bashCurrent.stderr("link: \(destination): \(error)\n")
+            Shell.bashCurrent.stderr("link: \(destination): \(error.shellReason)\n")
             return .failure
         }
     }
@@ -59,7 +59,7 @@ public struct UnlinkCommand: ParsableBashCommand {
             try await Shell.bashCurrent.fileSystem.remove(resolved, recursive: false)
             return .success
         } catch {
-            Shell.bashCurrent.stderr("unlink: \(path): \(error)\n")
+            Shell.bashCurrent.stderr("unlink: \(path): \(error.shellReason)\n")
             return .failure
         }
     }

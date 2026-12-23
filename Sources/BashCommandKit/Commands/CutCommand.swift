@@ -89,7 +89,7 @@ public struct CutCommand: ParsableBashCommand {
             do {
                 try await processFile(file, emitOptions: emitOptions)
             } catch {
-                Shell.bashCurrent.stderr("cut: \(file): \(error)\n")
+                Shell.bashCurrent.stderr("cut: \(file): \(error.shellReason)\n")
                 hadError = true
             }
         }

@@ -70,8 +70,11 @@ public struct RmdirCommand: ParsableBashCommand {
         do {
             try await Shell.bashCurrent.fileSystem.remove(abs, recursive: false)
             return true
+        } catch FileSystemError.isADirectory {
+            Shell.bashCurrent.stderr("rmdir: failed to remove '\(path)': Directory not empty\n")
+            return false
         } catch {
-            Shell.bashCurrent.stderr("rmdir: \(path): \(error)\n")
+            Shell.bashCurrent.stderr("rmdir: failed to remove '\(path)': \(error.shellReason)\n")
             return false
         }
     }
