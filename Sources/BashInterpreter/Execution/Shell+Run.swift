@@ -918,6 +918,13 @@ extension Shell {
                        let scriptResult =
                         try await dispatchAsExternalScriptIfApplicable(argv: argv) {
                         result = scriptResult
+                    } else if !looksLikePath(argv[0]),
+                              let handler = commands["command_not_found_handle"] as? FunctionCommand {
+                        // Bash hands an unknown command and its arguments
+                        // to this function, in a subshell, and takes its status.
+                        result = try await copy().withCurrent {
+                            try await handler.run(["command_not_found_handle"] + argv)
+                        }
                     } else {
                         stderr(
                             "\(errorLocationPrefix())\(argv[0]): command not found\n")

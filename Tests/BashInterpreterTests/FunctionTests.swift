@@ -281,6 +281,19 @@ import Foundation
         #expect(cap.stdout == "3\n")
     }
 
+    // MARK: Unknown commands
+
+    @Test func unknownCommandGoesToItsHandle() async throws {
+        let cap = makeShell()
+        try await cap.shell.run("""
+            command_not_found_handle() { seen=yes; echo "no $1, given $2"; return 7; }
+            nope a b; echo "status $? seen ${seen:-no}"
+            x=$(nope 'c d'); echo "$x"
+            """)
+        #expect(cap.stdout == "no nope, given a\nstatus 7 seen no\nno nope, given c d\n")
+        #expect(cap.stderr == "")
+    }
+
     // MARK: Functions and registered commands coexist
 
     @Test func functionShadowsBuiltin() async throws {
