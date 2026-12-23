@@ -18,10 +18,7 @@ for how the pieces fit together.
 - `swift test --no-parallel --filter <name>` — single suite.
 - `swift run swift-bash exec [--sandbox PATH] /dev/stdin <<<'…'`
   — fastest way to verify behaviour end-to-end during development.
-- `swift-bash exec ./script.swift` — runs a Swift script through
-  the in-process SwiftScript interpreter (registered by default).
-  See [Docs/SwiftScript.md](Docs/SwiftScript.md).
-- `swift package update <ShellKit|SwiftPorts|SwiftScript>` — move a
+- `swift package update <ShellKit|SwiftPorts>` — move a
   dependency to its newest patch release within the pinned minor.
   See [Dependencies](#dependencies).
 
@@ -166,12 +163,11 @@ file:
 - Architectural change → [Docs/InterpreterArchitecture.md](Docs/InterpreterArchitecture.md).
 - New script-shebang interpreter → mention in
   [Docs/BashInterpreter.md](Docs/BashInterpreter.md) (the
-  "Script-shebang interpreters" section). The SwiftScript bridge
-  has its own page at [Docs/SwiftScript.md](Docs/SwiftScript.md).
+  "Script-shebang interpreters" section).
 
 ## Dependencies
 
-ShellKit, SwiftPorts, and SwiftScript are required by version,
+ShellKit and SwiftPorts are required by version,
 `.upToNextMinor(from: "0.x.0")`. They are 0.x packages whose minor
 releases may change API, so the whole family pins the minor and moves
 minors together (#89). `Package.resolved` stays committed: it records

@@ -32,6 +32,20 @@ try await shell.run("""
     """)
 ```
 
+## This fork
+
+`slate` is [Cocoanetics/SwiftBash](https://github.com/Cocoanetics/SwiftBash) 0.1.0 with changes for one job: a shell
+for an agent inside an iPhone app.
+
+- **It runs in release builds.** Upstream's parser stops with an exclusive-access crash when it is optimized.
+- **The text tools take what agents type.** `grep` reads basic regular expressions by default and has `-E -P -F -o -w -x
+  -h -H -L -m -e -f`, `--include`/`--exclude` and attached or bundled options (`-A3`, `-rn`). `sed` has `-i.bak` and
+  reads `{`, `\<`, `\|` and bracket expressions as sed does. `diff` numbers pure additions and deletions right. There is
+  `$PIPESTATUS`, `BASH_REMATCH`, `[[ x =~ a([0-9])b ]]` and `*/`. `AgentCommandTests` compares 41 scripts with what
+  `/bin/bash` printed.
+- **It is small.** Gone are the JavaScript and Swift script interpreters, and `git`, `gh`, `ssh-keygen`, `sqlite3`, `tar`
+  and the compression tools, with the C libraries they bring. `jq` and `rg` stay.
+
 ## Products
 
 | Product             | Status     | What it does                                                                |
@@ -39,10 +53,7 @@ try await shell.run("""
 | **`BashSyntax`**       | Available  | Parse bash into a typed AST. Smart tokeniser for shell-aware splitting.    |
 | **`BashInterpreter`**  | Available  | Execute the AST in-process. Streaming pipelines, full bash 4.x semantics.  |
 | **`BashCommandKit`**   | Available  | Catalog of `ls`/`cat`/`grep`/`sed`/`find`/`curl`/… built on Swift Argument Parser. |
-| **`SwiftJSCore`**      | Available on macOS / iOS / tvOS / watchOS / visionOS / Linux / Android | Node-style JavaScript runtime on JavaScriptCore. `require`, ESM `import`, `node:fs/path/os/crypto/zlib/child_process/…`, `fetch`, `Buffer`, timers, `AbortController`, `WebAssembly`. |
-| **`BashSwiftScript`**  | Available  | `#!/usr/bin/env swift-script` shebang dispatch via Cocoanetics' [SwiftScript](https://github.com/Cocoanetics/SwiftScript) tree-walking interpreter. IO / sandbox / identity flow through ShellKit, so a script honors the bash sandbox the same way `gh`/`jq`/etc. do. |
-| **`swift-bash`** (CLI) | Available  | `exec` and `parse` subcommands; sandbox flags for confined execution. Auto-registers SwiftScript so `./hello.swift` runs in-process. |
-| **`swift-js`** (CLI)   | Available on macOS / iOS / tvOS / watchOS / visionOS / Linux / Android | Drop-in for `node` — `swift-js install` symlinks `node`/`bun` so existing `#!/usr/bin/env node` scripts run unchanged. |
+| **`swift-bash`** (CLI) | Available  | `exec` and `parse` subcommands; sandbox flags for confined execution. |
 
 ## Component docs
 
@@ -52,18 +63,6 @@ try await shell.run("""
   streams, custom commands, built-ins, bash 4.x semantics.
 - **[BashCommandKit](Docs/BashCommandKit.md)** — every shipped
   `ls`/`cat`/`grep`-style command + how to add your own typed ones.
-- **[SwiftJS](Docs/SwiftJS.md)** — Node-style JavaScript runtime on
-  JavaScriptCore. Embeddable + `swift-js` CLI shadow for `node`/`bun`.
-  One Swift source tree, zero per-platform branches in the runtime —
-  every file talks to JSC's stable C API directly. Apple platforms
-  use the system `JavaScriptCore.framework`; Linux and Android link
-  the engine from [Bun's prebuilt JSC archive](Docs/SwiftJS.md#cross-platform-jsc-everywhere-via-buns-prebuilt-archive)
-  via the `CJavaScriptCore` C-API target. CI runs the full SwiftJSCore
-  test suite on every supported platform.
-- **[SwiftScript](Docs/SwiftScript.md)** — `#!/usr/bin/env swift-script`
-  shebang dispatch routing through SwiftScript's tree-walking
-  interpreter. Wires output / stdin / sandbox / network / identity
-  through the bash shell's ShellKit context.
 - **[Sandboxing](Docs/Sandboxing.md)** — the four virtualisation axes
   (filesystem, network, processes, identity) and the `--sandbox` flag.
 - **[Networking](Docs/Networking.md)** — `curl`, the URL allow-list,
@@ -151,16 +150,11 @@ See [Sandboxing](Docs/Sandboxing.md) for the full model.
 
 ## Install
 
-```swift
-.package(url: "https://github.com/Cocoanetics/SwiftBash",
-         .upToNextMinor(from: "0.1.0")),
-```
+Pin a commit of this fork's `slate` branch, then depend on the products you want:
 
-SwiftBash is 0.x: a minor release may change API, a patch release
-does not, so pin the minor. The whole ShellKit family (ShellKit,
-SwiftPorts, SwiftScript, SQLiteKit) is versioned the same way and
-moves minors together, so one `upToNextMinor` here is enough to
-get a consistent graph. Then depend on the products you want:
+```swift
+.package(url: "https://github.com/jcfontecha/SwiftBash", revision: "<commit>"),
+```
 
 ```swift
 .target(name: "YourTarget", dependencies: [

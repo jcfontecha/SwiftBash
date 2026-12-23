@@ -216,7 +216,7 @@ struct SumCommand: Command {
         return .success
     }
 }
-shell.register(SumCommand())
+shell.install(SumCommand(), at: "/usr/local/bin/sum")
 
 // Closure-based:
 shell.register(name: "greet") { argv in
@@ -261,11 +261,6 @@ follow bash conventions: missing file → 127, directory → 126,
 unrecognised shebang → falls through to `command not found`. The
 script runs in a fresh `Shell.copy()` so `$0` and positional
 parameters stay scoped.
-
-The official SwiftScript binding ships as the
-[`BashSwiftScript`](SwiftScript.md) library target. The
-`swift-bash exec` CLI auto-registers it; embedders opt in with
-`shell.registerSwiftScript()`.
 
 ## Limitations
 

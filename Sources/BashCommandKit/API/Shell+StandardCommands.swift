@@ -156,32 +156,10 @@ extension Shell {
         install(LessCommand.self)
         install(MoreCommand.self)
 
-        // The SwiftPorts CLI family — gh / glab / git / jq / tar /
-        // zip / unzip / the gzip+bzip2+xz+zstd+lz4 compression
-        // family. Registered here so a single
-        // `registerStandardCommands()` call lights up everything
-        // SwiftBash ships out of the box.
-        //
-        // Android: SwiftPorts' transitive C-library graph (libgit2,
-        // BoringSSL, swift-archive, the systemLibrary pkg-config
-        // shims for zlib / liblz4 / libzstd / liblzma / libbz2) emits
-        // unconditional `-lz` / `-ldl` and host-pkg-config search
-        // paths that bleed `/lib/x86_64-linux-gnu/` into ld.lld's
-        // resolver, breaking Bionic libc symbol resolution at link
-        // time. Until SwiftPorts ships proper Android gates, skip
-        // the registration on Android — the SwiftPorts product
-        // dependencies are also platform-gated in Package.swift so
-        // these modules don't even compile here.
+        // SwiftPorts' `jq` and `rg`.
         #if !os(Android)
         registerSwiftPortsCommands()
         #endif
-
-        // sqlite3 — registered unconditionally (Android included). It drives
-        // SwiftPorts' ArgumentParser-free `Sqlite3Shell` via a native
-        // ShellKit command rather than the Android-dropped `*Command`
-        // layer, so it builds and runs on every platform. See
-        // `Shell+Sqlite3.swift`.
-        registerSqlite3()
 
         // fgrep / egrep are thin grep aliases. Resolve `grep` from the
         // *running* shell rather than capturing the registering shell —
@@ -196,14 +174,11 @@ extension Shell {
                 + Array(argv.dropFirst()))
         }
         install(name: "fgrep") { argv in
-            // We don't have grep -F yet; substring is grep's default
-            // matching mode anyway, so this is effectively a name alias.
-            // When -F lands later, prepend it here.
             guard let grep = Shell.bashCurrent.commands["grep"] else {
                 Shell.bashCurrent.stderr("fgrep: grep not registered\n")
                 return .failure
             }
-            return try await grep.run(["grep"]
+            return try await grep.run(["grep", "-F"]
                 + Array(argv.dropFirst()))
         }
     }

@@ -1,5 +1,5 @@
 {
-  "originHash" : "4a52b21d9474c1ddda56bd4ec90dcf1610d3e7254161d7d7d1a4a436f251b379",
+  "originHash" : "ec6ba269a3b17ac158e740ac493b4035df947791a3e8917591e460048338d158",
   "pins" : [
     {
       "identity" : "csqlite",
@@ -182,15 +182,6 @@
       }
     },
     {
-      "identity" : "swift-syntax",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swiftlang/swift-syntax",
-      "state" : {
-        "revision" : "79e4b74a295b6eb74a8b585e3a39d29e70c1dbd1",
-        "version" : "603.0.2"
-      }
-    },
-    {
       "identity" : "swift-system",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-system",
@@ -206,15 +197,6 @@
       "state" : {
         "revision" : "885539e20e842974bb443995021f16b52b4a47d2",
         "version" : "0.2.1"
-      }
-    },
-    {
-      "identity" : "swiftscript",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/Cocoanetics/SwiftScript",
-      "state" : {
-        "revision" : "ab0a95b504007d6feb52c8ebfaf2dfaaa2aecc9b",
-        "version" : "0.1.0"
       }
     },
     {

@@ -5,8 +5,6 @@ import BashCommandKit
 import Foundation
 import ShellKit
 
-import BashSwiftScript
-
 /// `swift-bash exec` — execute a bash script using the SwiftBash
 /// interpreter, inheriting the current process environment and
 /// forwarding stdout, stderr, and the exit status.
@@ -105,12 +103,6 @@ struct ExecCommand: AsyncParsableCommand {
         shell.hostInfo = setup.hostInfo
         shell.sandbox = setup.urlSandbox
         shell.registerStandardCommands()
-        // `#!/usr/bin/env swift-script` and `#!/usr/bin/env swift`
-        // shebangs route through the in-process SwiftScript
-        // interpreter, which reads its IO / FS / network / identity
-        // through `Shell.current` — same surface the bash sandbox
-        // and the registered SwiftPorts CLIs use.
-        shell.registerSwiftScript()
         shell.scriptName = scriptPath
         shell.scriptFile = scriptPath
         shell.positionalParameters = scriptArgs
@@ -177,7 +169,7 @@ struct ExecCommand: AsyncParsableCommand {
         // level (env included) speaks virtual paths only, and the
         // host path of the per-instance temp dir stays out of the
         // sandbox (#82 / #83). FileManager-backed callers
-        // (SwiftPorts CLIs, the JS runtime, SwiftScript bridges)
+        // (the SwiftPorts CLIs)
         // translate it back to the per-instance host dir through
         // `Shell.resolve`, which consults the same mapping the
         // mount table and the URL gate are built on.
@@ -185,8 +177,7 @@ struct ExecCommand: AsyncParsableCommand {
         // ShellKit-side URL gate built over the SAME mapping as the
         // real-disk `MountedFileSystem` above — one core, two doors
         // (#83). Bash builtins translate + confine through the mount
-        // table; ShellKit-aware bridges (registered SwiftPorts CLIs,
-        // the JS runtime, the SwiftScript interpreter) translate the
+        // table; ShellKit-aware commands (the SwiftPorts CLIs) translate the
         // same virtual paths via `Shell.resolve` and authorize the
         // resulting host paths here. Both sides land on the same
         // real-disk files, so `cd /tmp; mkdir foo; echo > foo/x;
