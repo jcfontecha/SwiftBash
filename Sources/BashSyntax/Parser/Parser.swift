@@ -78,6 +78,10 @@ public final class Parser {
 
     // MARK: - Token plumbing
 
+    // Kept out of line: inlined into `parseAll()` by an optimised build,
+    // the exclusivity check on `buffer` traps ("Simultaneous accesses")
+    // on the first command. Debug builds never inline them.
+    @inline(never)
     func peek(offset: Int = 0) -> Token {
         while buffer.count <= offset {
             do {
@@ -94,7 +98,7 @@ public final class Parser {
         return buffer[offset]
     }
 
-    @discardableResult
+    @discardableResult @inline(never)
     func next() throws -> Token {
         if buffer.isEmpty {
             return try tokenizer.nextToken()
