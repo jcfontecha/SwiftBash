@@ -55,6 +55,7 @@ extension Shell {
         if stages.count == 1 {
             let timingStart = timed ? Date() : nil
             let status = try await execute(stages[0])
+            setPipeStatus([status])
             return finishPipeline(status, timingStart: timingStart, invert: invert)
         }
 
@@ -76,7 +77,7 @@ extension Shell {
         // Start the clock for a `time`-prefixed pipeline just before the
         // stages run, so the measurement covers the pipeline itself.
         let timingStart = timed ? Date() : nil
-        let status = try await withThrowingTaskGroup(
+        let statuses = try await withThrowingTaskGroup(
             of: (Int, ExitStatus).self
         ) { group in
             for (index, stage) in stages.enumerated() {
@@ -159,7 +160,6 @@ extension Shell {
             // consumer finished) shouldn't count as failures.
             var stageStatuses = Array(repeating: ExitStatus.success,
                                       count: stages.count)
-            var lastStageDone = false
             while true {
                 do {
                     guard let (index, result) = try await group.next() else {
@@ -167,7 +167,6 @@ extension Shell {
                     }
                     stageStatuses[index] = result
                     if index == stages.count - 1 {
-                        lastStageDone = true
                         // Downstream terminated — signal upstream to
                         // stop. Producers that check `Task.isCancelled`
                         // (including our cooperative `sleep`) unblock
@@ -178,19 +177,19 @@ extension Shell {
                     continue
                 }
             }
-            _ = lastStageDone
-
-            if pipefailMode {
-                // Rightmost non-zero status, or .success if every
-                // stage succeeded.
-                for status in stageStatuses.reversed() where !status.isSuccess {
-                    return status
-                }
-                return .success
-            }
-            return stageStatuses.last ?? .success
+            return stageStatuses
         }
+        setPipeStatus(statuses)
+        // The last stage's status or, with pipefail, the rightmost
+        // non-zero one.
+        let status = (pipefailMode ? statuses.last { !$0.isSuccess } : statuses.last) ?? .success
         return finishPipeline(status, timingStart: timingStart, invert: invert)
+    }
+
+    /// `$PIPESTATUS`: each stage's status, of the last pipeline to finish.
+    /// A single command is a pipeline of one.
+    func setPipeStatus(_ statuses: [ExitStatus]) {
+        environment.arrays["PIPESTATUS"] = BashArray(dense: statuses.map { String($0.code) })
     }
 
     /// Report `time` and apply `!` to a finished pipeline's status.

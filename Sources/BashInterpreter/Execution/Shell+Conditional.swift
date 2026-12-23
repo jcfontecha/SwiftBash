@@ -248,13 +248,22 @@ private struct ConditionalEvaluator {
         case "!=":
             return try await !matchAsGlob(lhs: lValue, rhs: rhs)
         case "=~":
-            // Regex match. Always literal comparison — regex syntax
-            // doesn't go through glob.
-            let rValue = try await Shell.bashCurrent.expand(word: rhs)
+            // Regex match: quoted parts are literal, and what matched is
+            // left in `BASH_REMATCH`, the groups after the whole.
+            let rValue = try await buildPattern(
+                rhs: rhs, literal: NSRegularExpression.escapedPattern(for:), isRegex: true)
             do {
                 let regex = try NSRegularExpression(pattern: rValue)
-                let range = NSRange(lValue.startIndex..., in: lValue)
-                return regex.firstMatch(in: lValue, range: range) != nil
+                let text = lValue as NSString
+                let match = regex.firstMatch(in: lValue, range: NSRange(location: 0, length: text.length))
+                let groups = match.map { match in
+                    (0..<match.numberOfRanges).map { index in
+                        let range = match.range(at: index)
+                        return range.location == NSNotFound ? "" : text.substring(with: range)
+                    }
+                }
+                Shell.bashCurrent.environment.arrays["BASH_REMATCH"] = BashArray(dense: groups ?? [])
+                return match != nil
             } catch {
                 throw BashInterpreterError.parameter(
                     "[[: invalid regex `\(rValue)': \(error.localizedDescription)")
@@ -327,21 +336,23 @@ private struct ConditionalEvaluator {
     /// literal `h` followed by any chars; `'a*b'` is the literal three
     /// characters; an entirely unquoted `*.txt` is a normal glob.
     private func matchAsGlob(lhs: String, rhs: Node) async throws -> Bool {
-        let pattern = try await buildGlobPattern(rhs: rhs)
+        let pattern = try await buildPattern(rhs: rhs, literal: escapedForGlob, isRegex: false)
         let opts = GlobOptions(
             extglob: Shell.bashCurrent.shoptOptions["extglob"] == true,
             nocase: Shell.bashCurrent.shoptOptions["nocasematch"] == true)
         return GlobMatcher.match(pattern: pattern, string: lhs, options: opts)
     }
 
-    /// Walk the *source bytes* of `rhs` and build a glob pattern. Chars
-    /// that came from inside `'...'` or `"..."` (or were `\\X`-escaped)
-    /// are emitted as `\\X` so they match literally; unquoted glob
+    /// Walk the *source bytes* of `rhs` and build a pattern. Chars that
+    /// came from inside `'...'` or `"..."` (or were `\\X`-escaped) go
+    /// through `literal` so they match themselves; unquoted
     /// metacharacters pass through unchanged. Substitutions inside the
-    /// rhs are first resolved (parameter / command sub) then their
-    /// expanded value is escaped — bash treats substituted text as
-    /// literal in `[[ ]]` patterns.
-    private func buildGlobPattern(rhs: Node) async throws -> String {
+    /// rhs are resolved, then escaped for a glob — but an unquoted one
+    /// in a regex is part of the regex (`[[ $x =~ $re ]]`), and so is a
+    /// `\\X`.
+    private func buildPattern(
+        rhs: Node, literal: (String) -> String, isRegex: Bool
+    ) async throws -> String {
         let chars = Array(Shell.bashCurrent.currentSource)
         let low = max(0, rhs.range.lowerBound)
         let high = min(chars.count, rhs.range.upperBound)
@@ -359,7 +370,7 @@ private struct ConditionalEvaluator {
         while cursor < high {
             if let head = queue.first, cursor == head.range.lowerBound {
                 let value = try await Shell.bashCurrent.resolve(part: head)
-                out.append(escapedForGlob(value))
+                out.append(isRegex && !inDouble ? value : literal(value))
                 cursor = min(high, head.range.upperBound)
                 queue.removeFirst()
                 continue
@@ -368,7 +379,7 @@ private struct ConditionalEvaluator {
             if char == "'", !inDouble {
                 cursor += 1
                 while cursor < high, chars[cursor] != "'" {
-                    out.append(escapedForGlob(String(chars[cursor])))
+                    out.append(literal(String(chars[cursor])))
                     cursor += 1
                 }
                 if cursor < high { cursor += 1 }
@@ -380,12 +391,13 @@ private struct ConditionalEvaluator {
                 continue
             }
             if char == "\\", cursor + 1 < high {
-                out.append(escapedForGlob(String(chars[cursor + 1])))
+                let char = String(chars[cursor + 1])
+                out.append(isRegex && !inDouble ? "\\" + char : literal(char))
                 cursor += 2
                 continue
             }
             if inDouble {
-                out.append(escapedForGlob(String(char)))
+                out.append(literal(String(char)))
             } else {
                 out.append(char)
             }

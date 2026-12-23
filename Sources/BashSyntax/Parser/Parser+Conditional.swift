@@ -16,6 +16,9 @@ extension Parser {
         while !isCondEnd(peek()), peek().type != .eof {
             let tok = try next()
             parts.append(condNode(for: tok))
+            if tok.value == "=~", parts.count > 1, buffer.isEmpty, let pattern = tokenizer.readRegex() {
+                parts.append(condNode(for: pattern))
+            }
         }
         guard isCondEnd(peek()) else {
             throw BashSyntaxError.parsing(

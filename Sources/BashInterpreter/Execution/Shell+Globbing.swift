@@ -83,7 +83,14 @@ extension Shell {
         let matched = await globRecursive(
             base: startBase, segments: segments, segIdx: 0,
             isAbsolute: absolute)
-        return matched.sorted()
+        guard pattern.hasSuffix("/") else { return matched.sorted() }
+        // `*/`: only directories, each keeping its slash.
+        var directories: [String] = []
+        for path in matched.sorted()
+        where (try? await fileSystem.metadata(resolvePath(path)))?.kind == .directory {
+            directories.append(path + "/")
+        }
+        return directories
     }
 
     /// Recursively glob segment-by-segment under `base`. Each level

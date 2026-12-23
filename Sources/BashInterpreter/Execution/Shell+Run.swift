@@ -164,7 +164,9 @@ extension Shell {
 
         switch node.kind {
         case .command(let parts):
-            return try await executeSimpleCommand(parts: parts)
+            let status = try await executeSimpleCommand(parts: parts)
+            setPipeStatus([status])
+            return status
 
         case .list(let parts):
             return try await executeList(parts: parts)
