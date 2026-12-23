@@ -54,40 +54,20 @@ public struct PasteCommand: ParsableBashCommand {
 
     private func parseArgs(into delimiters: inout String, serial: inout Bool,
                            files: inout [String]) -> ExitStatus? {
-        var idx = 0
-        while idx < rawArgv.count {
-            let arg = rawArgv[idx]
-            if arg == "--" {
-                idx += 1
-                while idx < rawArgv.count { files.append(rawArgv[idx]); idx += 1 }
-                break
+        do {
+            let split = try CLIOptionScanner.split(rawArgv, flags: "s", valued: "d",
+                                                   longs: ["serial": "s", "delimiters": "d"])
+            for (letter, value) in split.options {
+                if letter == "s" { serial = true } else { delimiters = decodePasteDelimiters(value ?? "") }
             }
-            if arg == "-d" || arg == "--delimiters" {
-                guard idx + 1 < rawArgv.count else {
-                    Shell.bashCurrent.stderr("paste: option requires an argument: \(arg)\n")
-                    return ExitStatus(2)
-                }
-                delimiters = decodePasteDelimiters(rawArgv[idx + 1])
-                idx += 2; continue
-            }
-            // BSD/GNU `-dCHAR(s)` combined form (e.g. `-d,`).
-            if arg.hasPrefix("-d"), arg.count > 2 {
-                delimiters = decodePasteDelimiters(String(arg.dropFirst(2)))
-                idx += 1; continue
-            }
-            if arg == "-s" || arg == "--serial" {
-                serial = true; idx += 1; continue
-            }
-            if arg == "-" {
-                files.append(arg); idx += 1; continue
-            }
-            if arg.hasPrefix("-"), arg.count > 1 {
-                Shell.bashCurrent.stderr("paste: invalid option: \(arg)\n")
-                return ExitStatus(2)
-            }
-            files.append(arg); idx += 1
+            files = split.operands
+            return nil
+        } catch let failure as CLIOptionScanner.Failure {
+            Shell.bashCurrent.stderr("paste: \(failure.message)\n")
+            return ExitStatus(2)
+        } catch {
+            return ExitStatus(2)
         }
-        return nil
     }
 
     private func readInputs(files: [String], serial: Bool) async -> InputResult {

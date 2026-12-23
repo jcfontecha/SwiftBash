@@ -104,14 +104,14 @@ import Foundation
         let (cap, dir) = try makeShell(); defer { cleanup(dir) }
         try await cap.shell.run("mkdir sub")
         let status = try await cap.shell.run("grep foo sub")
-        #expect(status == .failure)
+        #expect(status == ExitStatus(2))
         #expect(cap.stderr.contains("Is a directory"))
     }
 
     @Test func missingFileReportsError() async throws {
         let (cap, dir) = try makeShell(); defer { cleanup(dir) }
         let status = try await cap.shell.run("grep foo nope.txt")
-        #expect(status == .failure)
+        #expect(status == ExitStatus(2))
         #expect(cap.stderr.contains("nope.txt"))
     }
 

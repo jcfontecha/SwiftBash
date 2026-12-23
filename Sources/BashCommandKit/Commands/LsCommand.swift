@@ -70,40 +70,44 @@ public struct LsCommand: ParsableBashCommand {
     public mutating func execute() async throws -> ExitStatus {
         let targets = paths.isEmpty ? ["."] : paths
         var hadError = false
+        var files: [Entry] = []
+        var directories: [Entry] = []
 
-        for (index, path) in targets.enumerated() {
-            let resolved = Shell.bashCurrent.resolvePath(path)
-            let meta: FileMetadata?
+        for path in targets {
             do {
-                meta = try await Shell.bashCurrent.fileSystem.metadata(resolved)
-            } catch {
-                Shell.bashCurrent.stderr("ls: \(path): \(error)\n")
-                hadError = true
-                continue
-            }
-            guard let meta else {
-                Shell.bashCurrent.stderr("ls: \(path): No such file or directory\n")
-                hadError = true
-                continue
-            }
-
-            if directoryOnly || meta.kind != .directory {
-                if index > 0 { Shell.bashCurrent.stdout("\n") }
-                let entry = Entry(name: path, meta: meta)
-                if long {
-                    Shell.bashCurrent.stdout(formatLong(entry) + "\n")
-                } else {
-                    Shell.bashCurrent.stdout(formatEntry(name: path, meta: meta) + "\n")
+                guard let meta = try await Shell.bashCurrent.fileSystem.metadata(Shell.bashCurrent.resolvePath(path)) else {
+                    Shell.bashCurrent.stderr("ls: \(path): No such file or directory\n")
+                    hadError = true
+                    continue
                 }
-                continue
-            }
-
-            do {
-                try await listDirectory(path: path, fullPath: resolved,
-                                        showHeader: targets.count > 1 || recursive,
-                                        leadingNewline: index > 0)
+                if directoryOnly || meta.kind != .directory {
+                    files.append(Entry(name: path, meta: meta))
+                } else {
+                    directories.append(Entry(name: path, meta: meta))
+                }
             } catch {
                 Shell.bashCurrent.stderr("ls: \(path): \(error)\n")
+                hadError = true
+            }
+        }
+
+        // The files come first, as one block; then each directory.
+        sort(&files)
+        sort(&directories)
+        if reverse {
+            files.reverse()
+            directories.reverse()
+        }
+        for file in files {
+            Shell.bashCurrent.stdout((long ? formatLong(file) : formatEntry(name: file.name, meta: file.meta)) + "\n")
+        }
+        for (index, directory) in directories.enumerated() {
+            do {
+                try await listDirectory(path: directory.name, fullPath: Shell.bashCurrent.resolvePath(directory.name),
+                                        showHeader: targets.count > 1 || recursive,
+                                        leadingNewline: index > 0 || !files.isEmpty)
+            } catch {
+                Shell.bashCurrent.stderr("ls: \(directory.name): \(error)\n")
                 hadError = true
             }
         }

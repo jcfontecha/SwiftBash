@@ -2,50 +2,46 @@ import Foundation
 
 extension GrepCommand {
 
-    // MARK: Match strategies
-
-    /// Compiles the pattern once per command invocation and answers
-    /// "does this line match?" for each input line.
+    /// Compiles the patterns once per command and answers what of each
+    /// input line they match.
     struct LineMatcher: Sendable {
-        let invert: Bool
-        let kind: LineMatcherKind
+        private let invert: Bool
+        private let regex: NSRegularExpression
 
-        init(pattern: String,
-             extendedRegexp: Bool,
-             ignoreCase: Bool,
-             invert: Bool) throws {
-            self.invert = invert
-            if extendedRegexp {
-                var opts: NSRegularExpression.Options = []
-                if ignoreCase { opts.insert(.caseInsensitive) }
-                self.kind = .regex(try NSRegularExpression(
-                    pattern: pattern, options: opts))
-            } else {
-                self.kind = .substring(
-                    needle: ignoreCase ? pattern.lowercased() : pattern,
-                    ignoreCase: ignoreCase)
+        init(_ options: Options) throws {
+            invert = options.invert
+            var pattern = options.patterns.map { pattern in
+                switch options.syntax {
+                case .fixed: NSRegularExpression.escapedPattern(for: pattern)
+                case .perl: pattern
+                case .extended: SedRegex.normalizeForICU(pattern)
+                case .basic: SedRegex.normalizeForICU(SedRegex.breToEre(pattern))
+                }
+            }.joined(separator: "|")
+            // An empty pattern matches every line; the engine takes none.
+            if pattern.isEmpty { pattern = "(?:)" }
+            if options.wholeWord { pattern = "(?<!\\w)(?:\(pattern))(?!\\w)" }
+            if options.wholeLine { pattern = "^(?:\(pattern))$" }
+            do {
+                regex = try NSRegularExpression(pattern: pattern, options: options.ignoreCase ? .caseInsensitive : [])
+            } catch {
+                throw CLIOptionScanner.Failure(message: "\(options.patterns.joined(separator: "\n")): invalid regular expression")
             }
         }
 
         func matches(_ line: String) -> Bool {
-            let raw: Bool
-            switch kind {
-            case .substring(let needle, let caseInsensitive):
-                let haystack = caseInsensitive ? line.lowercased() : line
-                raw = haystack.contains(needle)
-            case .regex(let regex):
-                let range = NSRange(line.startIndex..., in: line)
-                raw = regex.firstMatch(in: line, options: [], range: range) != nil
-            }
-            return invert ? !raw : raw
+            let found = regex.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil
+            return found != invert
         }
-    }
 
-    /// Strategy for ``LineMatcher`` — hoisted out of the struct to keep
-    /// nesting at one level.
-    enum LineMatcherKind: Sendable {
-        case substring(needle: String, ignoreCase: Bool)
-        case regex(NSRegularExpression)
+        /// The parts of `line` that match, for `-o`.
+        func parts(of line: String) -> [String] {
+            guard !invert else { return [] }
+            let text = line as NSString
+            return regex.matches(in: line, range: NSRange(location: 0, length: text.length))
+                .filter { $0.range.length > 0 }
+                .map { text.substring(with: $0.range) }
+        }
     }
 
     // MARK: Helpers

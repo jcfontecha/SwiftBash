@@ -11,9 +11,11 @@ import Foundation
 ///
 /// Supported flags:
 /// - `-c` / `--count` — prefix each output line with its repeat count
+/// - `-d` / `--repeated` — print only lines that repeat
+/// - `-u` / `--unique` — print only lines that don't
 ///
-/// Skipped (low usage in the call-frequency report): `-d`, `-u`, `-i`,
-/// `-f N`, `-s N`, OUTPUT positional.
+/// Skipped (low usage in the call-frequency report): `-i`, `-f N`,
+/// `-s N`, OUTPUT positional.
 public struct UniqCommand: ParsableBashCommand {
     public static let configuration = CommandConfiguration(
         commandName: "uniq",
@@ -26,6 +28,14 @@ public struct UniqCommand: ParsableBashCommand {
     @Flag(name: [.customShort("c"), .customLong("count")],
           help: "Prefix each line with its repeat count.")
     public var count: Bool = false
+
+    @Flag(name: [.customShort("d"), .customLong("repeated")],
+          help: "Print only lines that repeat.")
+    public var repeated: Bool = false
+
+    @Flag(name: [.customShort("u"), .customLong("unique")],
+          help: "Print only lines that don't repeat.")
+    public var unique: Bool = false
 
     public init() {}
 
@@ -51,6 +61,10 @@ public struct UniqCommand: ParsableBashCommand {
             var run = 1
             while index + run < lines.count, lines[index + run] == lines[index] {
                 run += 1
+            }
+            if (repeated && run == 1) || (unique && run > 1) {
+                index += run
+                continue
             }
             if count {
                 // Match BSD `uniq -c`: 4-char right-aligned count, one

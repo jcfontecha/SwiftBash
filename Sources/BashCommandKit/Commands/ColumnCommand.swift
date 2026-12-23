@@ -28,33 +28,26 @@ public struct ColumnCommand: ParsableBashCommand {
         var sep: String?
         var width = 80
         var files: [String] = []
-        var idx = 0
-        while idx < rawArgv.count {
-            let arg = rawArgv[idx]
-            if arg == "--" {
-                idx += 1
-                while idx < rawArgv.count { files.append(rawArgv[idx]); idx += 1 }
-                break
-            }
-            if arg == "-t" { table = true; idx += 1; continue }
-            if arg == "-x" { fillRows = true; idx += 1; continue }
-            if arg == "-s" {
-                guard idx + 1 < rawArgv.count else {
-                    Shell.bashCurrent.stderr("column: -s requires SEP\n"); return ExitStatus(2)
+        do {
+            let split = try CLIOptionScanner.split(rawArgv, flags: "tx", valued: "sc", longs: [
+                "table": "t", "separator": "s", "output-width": "c", "fillrows": "x"
+            ])
+            for (letter, value) in split.options {
+                switch letter {
+                case "t": table = true
+                case "x": fillRows = true
+                case "s": sep = value
+                default:
+                    guard let num = Int(value ?? ""), num > 0 else {
+                        throw CLIOptionScanner.Failure(message: "-c requires WIDTH")
+                    }
+                    width = num
                 }
-                sep = rawArgv[idx + 1]; idx += 2; continue
             }
-            if arg == "-c" {
-                guard idx + 1 < rawArgv.count, let num = Int(rawArgv[idx + 1]), num > 0 else {
-                    Shell.bashCurrent.stderr("column: -c requires WIDTH\n"); return ExitStatus(2)
-                }
-                width = num; idx += 2; continue
-            }
-            if arg.hasPrefix("-") && arg != "-" && arg.count > 1 {
-                Shell.bashCurrent.stderr("column: unknown option: \(arg)\n")
-                return ExitStatus(2)
-            }
-            files.append(arg); idx += 1
+            files = split.operands
+        } catch let failure as CLIOptionScanner.Failure {
+            Shell.bashCurrent.stderr("column: \(failure.message)\n")
+            return ExitStatus(2)
         }
 
         // Read input.

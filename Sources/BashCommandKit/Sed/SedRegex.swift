@@ -110,12 +110,16 @@ enum SedRegex {
             case "+", "?", "|", "(", ")", "{", "}":
                 result.append("\\"); result.append(chars[idx]); idx += 1; continue
             case "^":
-                let isAnchor = result.isEmpty || result.hasSuffix("(")
-                if !isAnchor { result += "\\^"; idx += 1; continue }
+                if !startsBranch(chars, at: idx) { result += "\\^"; idx += 1; continue }
+            case "*":
+                // Nothing to repeat yet: a literal star.
+                if startsBranch(chars, at: idx) || (idx > 0 && chars[idx - 1] == "^" && startsBranch(chars, at: idx - 1)) {
+                    result += "\\*"; idx += 1; continue
+                }
             case "$":
                 let isEnd = idx == chars.count - 1
-                let beforeGroupClose = idx + 2 < chars.count && chars[idx + 1] == "\\" && chars[idx + 2] == ")"
-                if !isEnd && !beforeGroupClose { result += "\\$"; idx += 1; continue }
+                let beforeBranchEnd = idx + 2 < chars.count && chars[idx + 1] == "\\" && ")|".contains(chars[idx + 2])
+                if !isEnd && !beforeBranchEnd { result += "\\$"; idx += 1; continue }
             default: break
             }
 
@@ -126,28 +130,61 @@ enum SedRegex {
         return result
     }
 
-    /// Normalize ERE for `NSRegularExpression`: GNU `{,n}` → `{0,n}`.
+    /// Whether a branch of a BRE starts at `idx`: at the front, or after `\(` or `\|`.
+    private static func startsBranch(_ chars: [Character], at idx: Int) -> Bool {
+        idx == 0 || (idx >= 2 && chars[idx - 2] == "\\" && "(|".contains(chars[idx - 1]))
+    }
+
+    /// An ERE as `NSRegularExpression` reads it. ICU differs from POSIX and GNU
+    /// on `{,n}` (`{0,n}`), a `{` that opens no count (literal), `\<` and `\>`
+    /// (word edges), and `[` and `&` inside brackets (literal).
+    // swiftlint:disable:next cyclomatic_complexity
     static func normalizeForICU(_ pattern: String) -> String {
         var result = ""
         let chars = Array(pattern)
         var idx = 0
         var inBracket = false
         while idx < chars.count {
-            if chars[idx] == "[" && !inBracket {
+            let char = chars[idx]
+            if char == "\\", idx + 1 < chars.count {
+                switch chars[idx + 1] {
+                case "<" where !inBracket: result += "\\b(?=\\w)"
+                case ">" where !inBracket: result += "\\b(?<=\\w)"
+                default: result.append(char); result.append(chars[idx + 1])
+                }
+                idx += 2
+                continue
+            }
+            if inBracket {
+                if char == "[", idx + 1 < chars.count, chars[idx + 1] == ":",
+                   let close = findRange(chars, from: idx + 2, end: ":]") {
+                    result += String(chars[idx...(close + 1)])
+                    idx = close + 2
+                    continue
+                }
+                if char == "[" || char == "&" { result += "\\" }
+                if char == "]" { inBracket = false }
+                result.append(char)
+                idx += 1
+                continue
+            }
+            if char == "[" {
                 inBracket = true
                 result += "["
                 idx += 1
                 if idx < chars.count, chars[idx] == "^" { result += "^"; idx += 1 }
-                if idx < chars.count, chars[idx] == "]" { result += "]"; idx += 1 }
+                if idx < chars.count, chars[idx] == "]" { result += "\\]"; idx += 1 }
                 continue
             }
-            if chars[idx] == "]" && inBracket {
-                inBracket = false; result += "]"; idx += 1; continue
+            if char == "{" {
+                let count = chars[(idx + 1)...].prefix { $0.isNumber || $0 == "," }
+                let isCount = idx > 0 && count.contains(where: \.isNumber) && count.endIndex < chars.count && chars[count.endIndex] == "}"
+                result += !isCount ? "\\{" : count.first == "," ? "{0" : "{"
+                idx += 1
+                continue
             }
-            if !inBracket && chars[idx] == "{" && idx + 1 < chars.count && chars[idx + 1] == "," {
-                result += "{0,"; idx += 2; continue
-            }
-            result.append(chars[idx]); idx += 1
+            result.append(char)
+            idx += 1
         }
         return result
     }

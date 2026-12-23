@@ -181,11 +181,13 @@ public struct DiffCommand: ParsableBashCommand {
         var current = DiffHunk()
         for line in merged {
             switch line {
-            case .context:
+            case .context(let oldNum, let newNum, _):
                 if !current.removed.isEmpty || !current.added.isEmpty {
                     hunks.append(current)
                     current = DiffHunk()
                 }
+                current.oldBefore = oldNum
+                current.newBefore = newNum
             case .removed(let lineNum, let text):
                 current.removed.append((lineNum, text))
             case .added(let lineNum, let text):
@@ -199,10 +201,10 @@ public struct DiffCommand: ParsableBashCommand {
         var out = ""
         for hunk in hunks {
             let oldRange = hunk.removed.isEmpty
-                ? "\(max(0, hunk.added.first!.line - 1))"
+                ? "\(hunk.oldBefore)"
                 : range(lines: hunk.removed.map(\.line))
             let newRange = hunk.added.isEmpty
-                ? "\(max(0, hunk.removed.first!.line - 1))"
+                ? "\(hunk.newBefore)"
                 : range(lines: hunk.added.map(\.line))
             let action: Character
             if hunk.removed.isEmpty {
@@ -222,6 +224,10 @@ public struct DiffCommand: ParsableBashCommand {
 
     /// Hunk used by ``renderNormal``; one entry per `<add/del/change>` block.
     private struct DiffHunk {
+        /// The last line before it on each side, which a pure deletion or
+        /// addition is placed after.
+        var oldBefore = 0
+        var newBefore = 0
         var removed: [(line: Int, text: String)] = []
         var added: [(line: Int, text: String)] = []
     }

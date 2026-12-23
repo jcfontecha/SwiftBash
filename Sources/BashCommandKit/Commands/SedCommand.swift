@@ -17,45 +17,18 @@ import Foundation
 /// special); pass `-E` / `-r` / `--regexp-extended` for ERE.
 ///
 /// Options: `-n` (quiet), `-e PROGRAM` (repeatable), `-f FILE`,
-/// `-i` (in-place), `-E`/`-r` (extended regex). The `e` substitute /
-/// command flag (shell exec) is intentionally blocked.
+/// `-i[SUFFIX]` (in-place, keeping a copy under SUFFIX; BSD's `-i ''`
+/// works too), `-E`/`-r` (extended regex). The `e` substitute / command
+/// flag (shell exec) is intentionally blocked.
 public struct SedCommand: ParsableBashCommand {
     public static let configuration = CommandConfiguration(
         commandName: "sed",
         abstract: "Stream editor for filtering and transforming text."
     )
 
-    @Option(name: [.customShort("e"), .customLong("expression")],
-            parsing: .singleValue,
-            help: "Append a program. May be repeated.")
-    public var expressions: [String] = []
-
-    @Option(name: [.customShort("f"), .customLong("file")],
-            parsing: .singleValue,
-            help: "Read script from file. May be repeated.")
-    public var scriptFiles: [String] = []
-
-    @Argument(help: """
-        When no -e or -f was given, the first positional is the program; \
-        the rest are files. Otherwise all positionals are files.
-        """)
-    public var positionals: [String] = []
-
-    @Flag(name: [.customShort("n"), .customLong("quiet")],
-          help: "Suppress automatic printing of the pattern space.")
-    public var quiet: Bool = false
-
-    @Flag(name: [.customShort("E"), .customLong("regexp-extended")],
-          help: "Use extended regular expressions.")
-    public var extendedRegexp: Bool = false
-
-    @Flag(name: .customShort("r"),
-          help: "Use extended regular expressions (alias of -E).")
-    public var rOption: Bool = false
-
-    @Flag(name: [.customShort("i"), .customLong("in-place")],
-          help: "Edit files in place.")
-    public var inPlace: Bool = false
+    @Argument(parsing: .captureForPassthrough,
+              help: "OPTIONS, PROGRAM, FILE…")
+    public var rawArgv: [String] = []
 
     public init() {}
 
@@ -63,30 +36,58 @@ public struct SedCommand: ParsableBashCommand {
     // writeback, and stream pipelining. Splitting would scatter shared state.
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     public mutating func execute() async throws -> ExitStatus {
+        if rawArgv.contains("--help") {
+            Shell.bashCurrent.stdout("usage: sed [-nEr] [-i[SUFFIX]] [-e PROGRAM] [-f FILE] [PROGRAM] [FILE...]\n")
+            return .success
+        }
+        let split: CLIOptionScanner.Split
+        do {
+            split = try CLIOptionScanner.split(rawArgv, flags: "nErsu", valued: "ef", optional: "i", longs: [
+                "quiet": "n", "silent": "n", "expression": "e", "file": "f", "in-place": "i",
+                "regexp-extended": "E", "separate": "s", "unbuffered": "u"
+            ])
+        } catch let failure as CLIOptionScanner.Failure {
+            Shell.bashCurrent.stderr("sed: \(failure.message)\n")
+            return ExitStatus(2)
+        }
         // Gather scripts and files.
-        var scripts = expressions
-        var files = positionals
-        for scriptFile in scriptFiles {
-            do {
-                let data = try await Shell.bashCurrent.readDataAtPath(scriptFile)
-                // sed scripts may legitimately be partial UTF-8 in binary contexts.
-                // swiftlint:disable:next optional_data_string_conversion
-                let text = String(decoding: data, as: UTF8.self)
-                scripts.append(text)
-            } catch {
-                Shell.bashCurrent.stderr("sed: couldn't open file \(scriptFile): \(error)\n")
-                return ExitStatus(2)
+        var scripts: [String] = []
+        var files = split.operands
+        var quiet = false
+        var extendedFlag = false
+        var inPlace = false
+        var backupSuffix = ""
+        for (letter, value) in split.options {
+            switch letter {
+            case "n": quiet = true
+            case "E", "r": extendedFlag = true
+            case "e": scripts.append(value ?? "")
+            case "f":
+                let scriptFile = value ?? ""
+                do {
+                    let data = try await Shell.bashCurrent.readDataAtPath(scriptFile)
+                    // sed scripts may legitimately be partial UTF-8 in binary contexts.
+                    // swiftlint:disable:next optional_data_string_conversion
+                    scripts.append(String(decoding: data, as: UTF8.self))
+                } catch {
+                    Shell.bashCurrent.stderr("sed: couldn't open file \(scriptFile): \(error)\n")
+                    return ExitStatus(2)
+                }
+            case "i":
+                inPlace = true
+                backupSuffix = value ?? ""
+            default: break
             }
         }
-        if expressions.isEmpty && scriptFiles.isEmpty {
-            guard let first = positionals.first else {
+        // BSD's `-i ''`: the empty suffix is an argument of its own.
+        if inPlace, files.first?.isEmpty == true { files.removeFirst() }
+        if scripts.isEmpty {
+            guard !files.isEmpty else {
                 Shell.bashCurrent.stderr("sed: missing program\n")
                 return ExitStatus(2)
             }
-            scripts = [first]
-            files = Array(positionals.dropFirst())
+            scripts = [files.removeFirst()]
         }
-        let extendedFlag = extendedRegexp || rOption
 
         let parsed: SedParser.ParseResult
         do {
@@ -116,6 +117,9 @@ public struct SedCommand: ParsableBashCommand {
                     if let err = result.errorMessage {
                         Shell.bashCurrent.stderr(err + "\n")
                         return ExitStatus(result.exitCode ?? 1)
+                    }
+                    if !backupSuffix.isEmpty {
+                        try await Shell.bashCurrent.writeData(data, toPath: path + backupSuffix, append: false)
                     }
                     try await Shell.bashCurrent.writeData(Data(result.output.utf8),
                                               toPath: path, append: false)

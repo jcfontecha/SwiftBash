@@ -4,111 +4,62 @@ import Foundation
 
 /// `grep [OPTIONS] PATTERN [FILE...]` — print lines matching PATTERN.
 ///
-/// Pattern is a substring by default; `-E` enables ERE via
-/// `NSRegularExpression`. Supports `-i`, `-v`, `-n`, `-c`, `-l`, `-q`,
-/// `-A`, `-B`, `-C`, `-r`/`-R`, and `--include=GLOB`. Streams line-by-
-/// line so `tail -f log | grep ERROR` works without buffering.
+/// PATTERN is a basic regular expression, with GNU's `\|`, `\+`, `\?`,
+/// `\<`, `\>`, `\w` and `\s`; `-E` reads an extended one, `-P` one of
+/// ICU's (close to Perl's) and `-F` plain text. Options are read as
+/// `getopt` reads them, so bundles, attached values (`-A3`), `-3` and
+/// options after the files all work. Streams line-by-line so
+/// `tail -f log | grep ERROR` works without buffering.
 public struct GrepCommand: ParsableBashCommand {
     public static let configuration = CommandConfiguration(
         commandName: "grep",
         abstract: "Print lines matching a pattern."
     )
 
-    @Argument(help: "Pattern to match (substring, or ERE with -E).")
-    public var pattern: String
-
-    @Argument(help: "Files to search; reads stdin if empty.")
-    public var files: [String] = []
-
-    @Flag(name: [.customShort("v"), .customLong("invert-match")],
-          help: "Print non-matching lines instead.")
-    public var invert: Bool = false
-
-    @Flag(name: [.customShort("i"), .customLong("ignore-case")],
-          help: "Case-insensitive matching.")
-    public var ignoreCase: Bool = false
-
-    @Flag(name: [.customShort("E"), .customLong("extended-regexp")],
-          help: "Interpret PATTERN as an extended regex.")
-    public var extendedRegexp: Bool = false
-
-    @Flag(name: [.customShort("n"), .customLong("line-number")],
-          help: "Prefix each output line with its line number.")
-    public var lineNumber: Bool = false
-
-    @Flag(name: [.customShort("c"), .customLong("count")],
-          help: "Print only a count of matching lines per file.")
-    public var countOnly: Bool = false
-
-    @Flag(name: [.customShort("l"), .customLong("files-with-matches")],
-          help: "Print only names of files that have at least one match.")
-    public var filesWithMatches: Bool = false
-
-    @Flag(name: [.customShort("q"), .customLong("quiet")],
-          help: "Suppress output; exit 0 on the first match.")
-    public var quiet: Bool = false
-
-    @Flag(name: [.customShort("r"), .customShort("R"),
-                 .customLong("recursive")],
-          help: "Recurse into directory arguments.")
-    public var recursive: Bool = false
-
-    @Option(name: [.customShort("A"), .customLong("after-context")],
-            help: "Print N lines after each match.")
-    public var afterContext: Int = 0
-
-    @Option(name: [.customShort("B"), .customLong("before-context")],
-            help: "Print N lines before each match.")
-    public var beforeContext: Int = 0
-
-    @Option(name: [.customShort("C"), .customLong("context")],
-            help: "Print N lines of context around each match.")
-    public var context: Int = 0
-
-    @Option(name: .customLong("include"), parsing: .singleValue,
-            help: "Glob filter for filenames when recursing (repeatable).")
-    public var include: [String] = []
+    @Argument(parsing: .captureForPassthrough,
+              help: "OPTIONS, PATTERN, FILE…")
+    public var rawArgv: [String] = []
 
     public init() {}
 
+    static let usage = """
+        usage: grep [-EFPivwxnocLlqshHraI] [-e PATTERN] [-f FILE] [-m N] [-A N] [-B N] [-C N | -N]
+                    [--include=GLOB] [--exclude=GLOB] [--exclude-dir=GLOB] [PATTERN] [FILE...]
+
+        """
+
     public mutating func execute() async throws -> ExitStatus {
+        if rawArgv.contains("--help") {
+            Shell.bashCurrent.stdout(Self.usage)
+            return .success
+        }
+        let options: Options
         let matcher: LineMatcher
         do {
-            matcher = try LineMatcher(pattern: pattern,
-                                      extendedRegexp: extendedRegexp,
-                                      ignoreCase: ignoreCase,
-                                      invert: invert)
+            options = try await Options(rawArgv)
+            matcher = try LineMatcher(options)
+        } catch let failure as CLIOptionScanner.Failure {
+            Shell.bashCurrent.stderr("grep: \(failure.message)\n")
+            return ExitStatus(2)
         } catch {
-            Shell.bashCurrent.stderr("grep: \(pattern): \(error)\n")
+            Shell.bashCurrent.stderr("grep: \(error.localizedDescription)\n")
             return ExitStatus(2)
         }
 
-        // -C N is shorthand for -A N -B N (whichever wins).
-        let after = max(afterContext, context)
-        let before = max(beforeContext, context)
-
-        // When are filenames printed? GNU rule: when there's more than
-        // one input source, or `-r` is on, or `-H` is set (we don't
-        // implement -H/-h yet).
-        let inputs = await collectSources()
-        let showName = recursive || inputs.count > 1
-        let opts = OutputOptions(
-            showName: showName,
-            lineNumber: lineNumber,
-            countOnly: countOnly,
-            filesWithMatches: filesWithMatches,
-            quiet: quiet,
-            after: after,
-            before: before)
+        let (inputs, missed) = await collectSources(options)
+        // GNU's rule: with several inputs or `-r`, unless `-h` or `-H` says.
+        let showName = options.showName ?? (options.recursive || options.files.count > 1)
 
         var anyMatched = false
         for input in inputs {
-            let result = await searchOne(input: input,
-                                         matcher: matcher,
-                                         opts: opts)
-            if result { anyMatched = true }
-            if quiet, anyMatched { break }
+            try Task.checkCancellation()
+            if await searchOne(input: input, matcher: matcher, options: options, showName: showName) {
+                anyMatched = true
+                if options.quiet { break }
+            }
         }
+        // A file that couldn't be read counts, unless `-q` found its match.
+        if missed, !(options.quiet && anyMatched) { return ExitStatus(2) }
         return anyMatched ? .success : .failure
     }
 
@@ -119,48 +70,56 @@ public struct GrepCommand: ParsableBashCommand {
         var input: InputSource
     }
 
-    /// Resolve `files` into a flat list of `Source`s, recursing into
-    /// directories when `-r`. Errors are written to stderr inline as
-    /// they're discovered; the returned bool tracks "did we hit any?"
-    /// so the caller can pick the right exit code.
-    private func collectSources() async -> [Source] {
-        if files.isEmpty {
-            return [Source(displayName: "(standard input)",
-                           input: Shell.bashCurrent.stdin)]
+    /// Resolve the FILE arguments into a flat list of `Source`s,
+    /// recursing into directories when `-r`. Errors are written to stderr
+    /// as they're found; `missed` says whether there was one.
+    private func collectSources(_ options: Options) async -> (sources: [Source], missed: Bool) {
+        let stdin = Source(displayName: "(standard input)",
+                           input: Shell.bashCurrent.stdin)
+        if options.files.isEmpty {
+            return options.recursive
+                ? (await walkDirectory(displayPath: "", absolutePath: Shell.bashCurrent.resolvePath("."), options), false)
+                : ([stdin], false)
         }
 
         var out: [Source] = []
-        for file in files {
+        var missed = false
+        for file in options.files {
+            if file == "-" { out.append(stdin); continue }
             let resolved = Shell.bashCurrent.resolvePath(file)
             let meta: FileMetadata?
             do {
                 meta = try await Shell.bashCurrent.metadataAtPath(file)
             } catch {
                 Shell.bashCurrent.stderr("grep: \(file): \(error)\n")
+                missed = true
                 continue
             }
             guard let meta else {
                 Shell.bashCurrent.stderr("grep: \(file): No such file or directory\n")
+                missed = true
                 continue
             }
             if meta.kind == .directory {
-                if !recursive {
+                if !options.recursive {
                     Shell.bashCurrent.stderr("grep: \(file): Is a directory\n")
+                    missed = true
                     continue
                 }
                 let walked = await walkDirectory(displayPath: file,
-                                                 absolutePath: resolved)
+                                                 absolutePath: resolved, options)
                 out.append(contentsOf: walked)
             } else if let source = await openFile(displayPath: file,
                                                   absolutePath: resolved) {
                 out.append(source)
             }
         }
-        return out
+        return (out, missed)
     }
 
     private func walkDirectory(displayPath: String,
-                               absolutePath: String) async -> [Source] {
+                               absolutePath: String,
+                               _ options: Options) async -> [Source] {
         var result: [Source] = []
         let entries: [String]
         do {
@@ -177,16 +136,17 @@ public struct GrepCommand: ParsableBashCommand {
                 .appendingPathComponent(name)
             let meta = try? await Shell.bashCurrent.fileSystem.metadata(childAbs)
             guard let meta else { continue }
+            func isNamed(by globs: [String]) -> Bool {
+                globs.contains { Self.globMatch(pattern: $0, string: name) }
+            }
             if meta.kind == .directory {
+                if isNamed(by: options.excludeDirectories) { continue }
                 let nested = await walkDirectory(displayPath: childDisplay,
-                                                 absolutePath: childAbs)
+                                                 absolutePath: childAbs, options)
                 result.append(contentsOf: nested)
             } else {
-                if !include.isEmpty,
-                   !include.contains(where: {
-                       Self.globMatch(pattern: $0, string: name) }) {
-                    continue
-                }
+                if !options.include.isEmpty, !isNamed(by: options.include) { continue }
+                if isNamed(by: options.exclude) { continue }
                 if let source = await openFile(displayPath: childDisplay,
                                                absolutePath: childAbs) {
                     result.append(source)
@@ -209,100 +169,93 @@ public struct GrepCommand: ParsableBashCommand {
 
     // MARK: Per-source search
 
-    private struct OutputOptions {
-        let showName: Bool
-        let lineNumber: Bool
-        let countOnly: Bool
-        let filesWithMatches: Bool
-        let quiet: Bool
-        let after: Int
-        let before: Int
-    }
-
-    // Run the matcher against one source, emitting output per `opts`.
-    // Returns true if at least one line matched.
+    // Run the matcher against one source, emitting what `options` ask for.
+    // Returns true if at least one line matched (with `-L`, if none did).
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     private func searchOne(input: Source,
                            matcher: LineMatcher,
-                           opts: OutputOptions) async -> Bool {
-        let needsContext = opts.before > 0 || opts.after > 0
-        var beforeBuf = RingBuffer<(Int, String)>(capacity: opts.before)
+                           options: Options,
+                           showName: Bool) async -> Bool {
+        let shell = Shell.bashCurrent
+        let printsLines = !options.countOnly && !options.quiet
+            && !options.filesWithMatches && !options.filesWithoutMatch
+        let needsContext = printsLines && !options.onlyMatching && (options.before > 0 || options.after > 0)
+        var beforeBuf = RingBuffer<(Int, String)>(capacity: needsContext ? options.before : 0)
         var afterRemaining = 0
         var lastEmittedLine = 0
         var matchCount = 0
+        var isBinary = false
+
+        /// `:` follows the name and number of a match, `-` those of context.
+        func emit(_ lineNum: Int, _ line: String, isMatch: Bool) {
+            let sep = isMatch ? ":" : "-"
+            shell.stdout((showName ? input.displayName + sep : "")
+                + (options.lineNumber ? "\(lineNum)\(sep)" : "") + line + "\n")
+        }
 
         var lineNum = 0
         for await line in input.input.lines {
             lineNum += 1
-            let isMatch = matcher.matches(line)
+            // After the last match `-m` allows, only its context is left.
+            if matchCount == options.maxCount {
+                guard afterRemaining > 0 else { break }
+                emit(lineNum, line, isMatch: false)
+                afterRemaining -= 1
+                continue
+            }
+            if !options.binaryAsText, !isBinary, line.utf8.contains(0) {
+                isBinary = true
+                if options.skipsBinary { return false }
+            }
+            guard matcher.matches(line) else {
+                if afterRemaining > 0 {
+                    emit(lineNum, line, isMatch: false)
+                    lastEmittedLine = lineNum
+                    afterRemaining -= 1
+                }
+                beforeBuf.push((lineNum, line))
+                continue
+            }
 
-            if isMatch {
-                matchCount += 1
-                if opts.quiet { return true }
-                if opts.filesWithMatches {
-                    Shell.bashCurrent.stdout(input.displayName + "\n")
+            matchCount += 1
+            if options.quiet { return true }
+            if options.filesWithoutMatch { return false }
+            if options.filesWithMatches {
+                shell.stdout(input.displayName + "\n")
+                return true
+            }
+            if printsLines {
+                if isBinary {
+                    shell.stdout("Binary file \(input.displayName) matches\n")
                     return true
                 }
-                if !opts.countOnly {
-                    // Separator between non-contiguous context groups.
-                    if needsContext, lastEmittedLine > 0,
-                       lineNum - opts.before > lastEmittedLine + 1 {
-                        Shell.bashCurrent.stdout("--\n")
-                    }
-                    // Flush before-context.
-                    for (bufLineNum, bufLine) in beforeBuf.elements where bufLineNum > lastEmittedLine {
-                        emit(file: input.displayName, lineNum: bufLineNum,
-                             line: bufLine, isMatch: false,
-                             opts: opts)
-                        lastEmittedLine = bufLineNum
-                    }
-                    // Emit the matched line.
-                    emit(file: input.displayName, lineNum: lineNum,
-                         line: line, isMatch: true,
-                         opts: opts)
-                    lastEmittedLine = lineNum
-                    afterRemaining = opts.after
+                // Separator between non-contiguous context groups.
+                if needsContext, lastEmittedLine > 0,
+                   lineNum - options.before > lastEmittedLine + 1 {
+                    shell.stdout("--\n")
                 }
-            } else if afterRemaining > 0 {
-                if !opts.countOnly, !opts.filesWithMatches, !opts.quiet {
-                    emit(file: input.displayName, lineNum: lineNum,
-                         line: line, isMatch: false,
-                         opts: opts)
-                    lastEmittedLine = lineNum
+                for (number, context) in beforeBuf.elements where number > lastEmittedLine {
+                    emit(number, context, isMatch: false)
                 }
-                afterRemaining -= 1
+                if options.onlyMatching {
+                    for part in matcher.parts(of: line) { emit(lineNum, part, isMatch: true) }
+                } else {
+                    emit(lineNum, line, isMatch: true)
+                }
+                lastEmittedLine = lineNum
+                if needsContext { afterRemaining = options.after }
             }
             beforeBuf.push((lineNum, line))
         }
 
-        // Trailing actions per file. Note: -l and -q exit early above
-        // and never reach here.
-        if opts.countOnly {
+        if options.filesWithoutMatch {
+            shell.stdout(input.displayName + "\n")
+            return true
+        }
+        if options.countOnly {
             // GNU prints `0` per file even with no matches.
-            let count = matchCount
-            if opts.showName {
-                Shell.bashCurrent.stdout("\(input.displayName):\(count)\n")
-            } else {
-                Shell.bashCurrent.stdout("\(count)\n")
-            }
+            shell.stdout((showName ? input.displayName + ":" : "") + "\(matchCount)\n")
         }
         return matchCount > 0
     }
-
-    /// Render one output line. The "is the matched line" flag picks
-    /// the right separator (`:` for matches, `-` for context lines —
-    /// matches GNU grep's convention).
-    private func emit(file: String,
-                      lineNum: Int,
-                      line: String,
-                      isMatch: Bool,
-                      opts: OutputOptions) {
-        let sep = isMatch ? ":" : "-"
-        var out = ""
-        if opts.showName { out += file + sep }
-        if opts.lineNumber { out += "\(lineNum)\(sep)" }
-        out += line + "\n"
-        Shell.bashCurrent.stdout(out)
-    }
-
 }
